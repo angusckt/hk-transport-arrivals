@@ -448,7 +448,7 @@ tc:{
   swUpdate:"有新版本可用，重新整理就可以用最新版。", swReload:"重新整理", swLater:"稍後再算",
   indexNote:"路線搜尋用內嵌索引（{date} 由官方 API 生成），班次同站序即時向營運商攞。",
   arriving:"即將到站", minUnit:"分鐘", minShort:"分", retry:"再試一次",
-  loadingEta:"載入到站時間…", etaError:"暫時攞唔到到站時間。", noService:"暫無班次",
+  loadingEta:"載入到站時間…", etaError:"暫時攞唔到到站時間。", noService:"暫無班次", noForecast:"營運商暫無預報",
   arrivesAt:"{time} 到站", to:"往 {dest}", thisDirection:"此方向", platform:"{n} 號月台", delay:"服務延誤",
   networkStale:"網絡不穩，暫時顯示上次更新嘅到站時間。",
   mtrUpdating:"更新緊…",
@@ -502,7 +502,7 @@ en:{
   swUpdate:"A new version is available. Refresh to use the latest.", swReload:"Refresh", swLater:"Later",
   indexNote:"Route search uses a built-in index (generated {date} from the official APIs); departures and stop sequences are fetched live from the operators.",
   arriving:"Arriving", minUnit:"min", minShort:"min", retry:"Try again",
-  loadingEta:"Loading arrival times…", etaError:"Arrival times are unavailable right now. ", noService:"No departures",
+  loadingEta:"Loading arrival times…", etaError:"Arrival times are unavailable right now. ", noService:"No departures", noForecast:"No forecast from operator",
   arrivesAt:"Arrives {time}", to:"To {dest}", thisDirection:"This direction", platform:"Platform {n}", delay:"Service delay",
   networkStale:"Connection is unstable; showing the last updated arrival times.",
   mtrUpdating:"Updating…",
@@ -955,10 +955,15 @@ function fetchBusEta(f){
     ? KMB_BASE + "eta/" + encodeURIComponent(f.stopId) + "/" + encodeURIComponent(f.route) + "/" + encodeURIComponent(f.st || "1")
     : CTB_BASE + "eta/CTB/" + encodeURIComponent(f.stopId) + "/" + encodeURIComponent(f.route);
   return fetchJSON(url).then(function(r){
-    /* 同一個站會回埋反方向班次，要按 dir（同 seq）過濾，總站先唔會混亂 */
+    /* 同一個站會回埋反方向班次，要按 dir 過濾。
+       seq 只可以喺九巴用：城巴 route-stop 將變體站合併入站序，
+       同 ETA 嘅 seq 編號唔一致（例如 7 號正街 route-stop seq 28、
+       ETA seq 21），用 seq 過濾會篩走晒所有班次；城巴 stopId
+       本身已經定到個站，只按 dir 過濾就夠。九巴保留 seq，
+       總站先唔會混埋反方向班次。 */
     var list = (r.data || []).filter(function(e){
       if (e.dir !== f.bound) return false;
-      if (f.seq && Number(e.seq) !== Number(f.seq)) return false;
+      if (f.co === "KMB" && f.seq && Number(e.seq) !== Number(f.seq)) return false;
       return true;
     }).sort(function(a,b){ return (a.eta_seq || 0) - (b.eta_seq || 0); })
       .slice(0, 3)
@@ -1325,7 +1330,16 @@ function etaPanelHTML(key){
 }
 function busEtaHTML(list){
   var withTime = list.filter(function(e){ return e.ts; });
-  if (!withTime.length) return '<div class="no-service">' + esc(t("noService")) + '</div>';
+  if (!withTime.length){
+    /* 營運商回空清單（例如變體站）唔代表冇車，唔好寫「暫無班次」；
+       有備註（例如未開出）就顯示備註。 */
+    var rmk = "";
+    for (var i = 0; i < list.length; i++){
+      rmk = localized(list[i].rmk, list[i].rmkEn);
+      if (rmk) break;
+    }
+    return '<div class="no-service">' + esc(rmk || t("noForecast")) + '</div>';
+  }
   var first = withTime[0], lab = minLabel(first.ts);
   var html = '<div class="eta-main"><span class="eta-first">' +
     '<span class="eta-min' + (lab.soon ? " soon" : "") + '" data-ts="' + first.ts + '">' + lab.text + '</span>' +
