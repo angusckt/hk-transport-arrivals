@@ -27,7 +27,10 @@ try{
   for (var _i = 0; _i < _tc.length; _i++) _tc[_i].setAttribute("content", _dark ? "#0c141b" : "#eef2f5");
   var _lg = JSON.parse(localStorage.getItem("hketa.lang") || '"tc"');
   document.documentElement.lang = _lg === "en" ? "en" : "zh-Hant-HK";
-}catch(e){ document.documentElement.dataset.theme = "system"; }
+  var _fs = JSON.parse(localStorage.getItem("hketa.fontSize") || '"standard"');
+  if (["standard","large","extra"].indexOf(_fs) < 0) _fs = "standard";
+  document.documentElement.dataset.font = _fs;
+}catch(e){ document.documentElement.dataset.theme = "system"; document.documentElement.dataset.font = "standard"; }
 </script>
 <style>
 :root{
@@ -60,9 +63,11 @@ try{
 :root[data-theme="system"]{color-scheme:light dark}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
+html[data-font="large"]{font-size:18px}
+html[data-font="extra"]{font-size:20.5px}
 body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink);
   font-family:"PingFang HK","PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,-apple-system,"Segoe UI",sans-serif;
-  font-size:16px;line-height:1.45;}
+  font-size:1rem;line-height:1.45;}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:2.25rem}
 button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .wrap{max-width:880px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right,0px)) 0 max(14px,env(safe-area-inset-left,0px))}
@@ -86,7 +91,12 @@ header{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top,0px)
   border-radius:999px;padding:3px}
 .pref-group button{border-radius:999px;padding:5px 12px;min-height:34px;font-weight:700;font-size:.86rem;color:var(--muted);line-height:1.2}
 .pref-group button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.pref-label{font-weight:700;font-size:.86rem;color:var(--muted);padding:0 4px 0 10px;white-space:nowrap}
 .pref-spacer{flex:1}
+@media(max-width:560px){
+  .pref-label{display:none}
+  .pref-group button{padding:5px 8px;font-size:.82rem}
+}
 .search-row{padding:2px 0 12px}
 .search-box{display:flex;align-items:center;gap:8px;background:var(--card);border:1.5px solid var(--line);
   border-radius:999px;padding:0 8px 0 16px;box-shadow:var(--shadow)}
@@ -306,6 +316,43 @@ h1.view-title{font-size:1.3rem;margin:2px 0 4px}
 .train-min .u{color:var(--muted);font-size:.8rem;font-weight:600}
 .train-min .t{display:block;color:var(--muted);font-size:.82rem;font-variant-numeric:tabular-nums}
 
+/* 收藏分組／自訂名稱、服務時間、收藏編輯 */
+.fav-group-label{font-size:1.02rem;font-weight:800;margin:20px 0 10px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.fav-group-label:first-of-type{margin-top:2px}
+.fav-group-label small{color:var(--muted);font-weight:600;font-size:.82rem}
+.fav-actions{margin-left:auto;display:inline-flex;gap:2px;flex:none}
+.edit-btn{width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);flex:none}
+.edit-btn svg{width:19px;height:19px}
+.no-service-sub{color:var(--muted);font-weight:500;font-size:.92rem;line-height:1.55;margin-top:3px}
+.service-card{padding:13px 16px;margin-bottom:12px}
+.service-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.service-title{font-weight:800}
+.service-from{color:var(--muted);font-size:.9rem}
+.service-rows{margin-top:7px;display:grid;gap:4px}
+.service-row{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
+.service-days{color:var(--muted);font-weight:600;min-width:7.5em}
+.service-times{font-weight:700;font-variant-numeric:tabular-nums}
+.service-note{color:var(--muted);font-size:.84rem;line-height:1.55;margin-top:8px}
+.service-note a,.service-card>a{color:var(--blue);font-weight:700}
+.dir-row{flex-wrap:wrap}
+.train-row{flex-wrap:wrap}
+.modal-overlay{position:fixed;inset:0;z-index:60;background:rgba(10,22,32,.55);display:flex;
+  align-items:flex-end;justify-content:center;padding:14px 14px calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.modal-overlay[hidden]{display:none}
+@media(min-width:640px){.modal-overlay{align-items:center}}
+.modal-card{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;
+  box-shadow:var(--shadow);width:100%;max-width:480px;max-height:calc(100dvh - 40px);overflow:auto;padding:20px}
+.modal-card h2{font-size:1.2rem;margin:0 0 4px}
+.modal-sub{color:var(--muted);margin:0 0 16px;line-height:1.5}
+.field{margin-bottom:14px}
+.field label{display:block;font-weight:700;margin-bottom:6px}
+.field input,.field select{width:100%;font:inherit;color:var(--ink);background:var(--bg);
+  border:1.5px solid var(--line);border-radius:11px;padding:11px 13px;min-height:48px}
+.field input:focus,.field select:focus{outline:3px solid var(--blue);outline-offset:1px;border-color:var(--blue)}
+.modal-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.modal-actions .btn{flex:1;justify-content:center}
+.modal-actions .btn.danger{background:var(--warn-soft);color:var(--warn);flex:none}
+
 /* bottom nav */
 nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:40;background:color-mix(in srgb,var(--card) 94%,transparent);
   backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);
@@ -354,6 +401,12 @@ footer a{color:var(--blue)}
       <div class="pref-group" id="langGroup" role="group" aria-label="語言 / Language">
         <button type="button" data-lang="tc" aria-pressed="true">繁</button>
         <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <div class="pref-group" id="fontGroup" role="group" aria-label="字體大小">
+        <span class="pref-label" id="fontLabel">字體</span>
+        <button type="button" data-font-choice="standard" aria-pressed="true">標準</button>
+        <button type="button" data-font-choice="large" aria-pressed="false">大</button>
+        <button type="button" data-font-choice="extra" aria-pressed="false">特大</button>
       </div>
       <div class="pref-spacer"></div>
       <div class="pref-group" id="themeGroup" role="group" aria-label="深淺色">
@@ -404,6 +457,35 @@ footer a{color:var(--blue)}
       <span id="tabLabel-mtr">港鐵</span></button>
   </div>
 </nav>
+<div class="modal-overlay" id="favEditor" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="favEditorTitle">
+    <h2 id="favEditorTitle">編輯收藏</h2>
+    <p class="modal-sub" id="favEditorSub"></p>
+    <div class="field">
+      <label for="favNameInput" id="favNameLabel">自訂名稱</label>
+      <input id="favNameInput" type="text" maxlength="30" autocomplete="off" placeholder="例如：屋企" />
+    </div>
+    <div class="field">
+      <label for="favGroupSelect" id="favGroupLabel">分組</label>
+      <select id="favGroupSelect">
+        <option value="">未分組</option>
+        <option value="home">屋企</option>
+        <option value="school">學校</option>
+        <option value="work">公司</option>
+        <option value="__custom">自訂分組…</option>
+      </select>
+    </div>
+    <div class="field" id="favCustomGroupField" hidden>
+      <label for="favCustomGroupInput" id="favCustomGroupLabel">自訂分組名稱</label>
+      <input id="favCustomGroupInput" type="text" maxlength="30" autocomplete="off" placeholder="例如：覆診" />
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn danger" id="favEditorRemove">取消收藏</button>
+      <button type="button" class="btn secondary" id="favEditorCancel">取消</button>
+      <button type="button" class="btn" id="favEditorSave">儲存</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 <div class="update-bar" id="updateBar" role="status" hidden>
   <span id="updateBarText">有新版本可用，重新整理就可以用最新版。</span>
@@ -436,12 +518,15 @@ MTR_LINES.forEach(function(L){
 /* ============ 語言（繁體中文／English）同深淺色 ============ */
 var LANG = document.documentElement.lang === "en" ? "en" : "tc";
 var THEME = document.documentElement.dataset.theme || "system";
+var FONT_SIZE = document.documentElement.dataset.font || "standard";
+var favEditorState = {key:null, isNew:false};
 var STR = {
 tc:{
   appTitle:"香港交通到站", metaDesc:"九巴、龍運、城巴同港鐵即時到站時間，數據來自 data.gov.hk 開放數據。",
   hkTime:"香港時間", lastUpdated:"最後更新", refresh:"立即更新到站時間", refreshTitle:"立即更新",
   searchPlaceholder:"搜尋巴士路線或港鐵站，例如 1A、968、中環", searchLabel:"搜尋巴士路線或港鐵站", clearSearch:"清除搜尋",
   langGroup:"語言 / Language", themeGroup:"深淺色選擇", themeLight:"淺色", themeDark:"深色", themeSystem:"系統",
+  fontGroup:"字體大小", fontLabel:"字體", fontStandard:"標準", fontLarge:"大", fontExtra:"特大",
   tabFav:"收藏", tabBus:"巴士", tabMtr:"港鐵", navLabel:"主要分頁",
   footerData:"即時數據：", footerSource:"（data.gov.hk 開放數據）", footerDisclaimer:"到站時間為營運商預測，實際以現場為準。",
   installApp:"安裝到主畫面", iosInstallHint:"想全螢幕用？撳 Safari 分享掣，再揀「加入主畫面」，之後由主畫面開就無瀏覽器工具列。",
@@ -449,6 +534,7 @@ tc:{
   indexNote:"路線搜尋用內嵌索引（{date} 由官方 API 生成），班次同站序即時向營運商攞。",
   arriving:"即將到站", minUnit:"分鐘", minShort:"分", retry:"再試一次",
   loadingEta:"載入到站時間…", etaError:"暫時攞唔到到站時間。", noService:"暫無班次", noForecast:"營運商暫無預報",
+  noForecastExplain:"營運商暫時未有預報，巴士可能照常行駛，請留意站牌時間表",
   busUpdating:"更新緊到站時間…", busLastGood:"暫時未收到新預報，以下係 {time} 最後成功更新嘅班次。",
   terminus:"終點站", terminusDirection:"終點站方向",
   arrivesAt:"{time} 到站", to:"往 {dest}", thisDirection:"此方向", platform:"{n} 號月台", delay:"服務延誤",
@@ -467,6 +553,12 @@ tc:{
   favEmptyBody:"去「巴士」搜尋路線、揀啱方向同車站，或者去「港鐵」揀綫同車站，撳星星就可以收藏，之後喺呢度即時睇到站時間。",
   searchBusRoutes:"搜尋巴士路線", chooseMtrStation:"揀港鐵站", favSub:"即時到站時間，自動更新。", recent:"最近開啟",
   favAdded:"已加入收藏", favRemoved:"已取消收藏", updatedToast:"已更新到站時間",
+  editFav:"編輯收藏{name}", favEditTitle:"編輯收藏", favAddedTitle:"已收藏，改個名？",
+  favCustomName:"自訂名稱", favCustomNamePlaceholder:"例如：屋企",
+  favGroup:"分組", groupUngrouped:"未分組", groupHome:"屋企", groupSchool:"學校", groupWork:"公司",
+  groupCustom:"自訂分組…", groupCustomName:"自訂分組名稱", groupCustomPlaceholder:"例如：覆診",
+  save:"儲存", cancel:"取消", skip:"略過", removeFav:"取消收藏", favSaved:"已儲存收藏設定",
+  favCount:"{n} 個收藏",
   kmbShort:"九巴／龍運", ctbShort:"城巴", kmbFull:"九龍巴士／龍運巴士", ctbFull:"城巴", mtrName:"港鐵",
   busTitle:"巴士", busSub:"喺上面搜尋框入路線號碼，同時搜九巴／龍運同城巴。", commonRoutes:"常用路線",
   jointNote:"聯營路線會分開顯示兩間營運商嘅班次。",
@@ -491,13 +583,23 @@ tc:{
   noResultsBody:"試下入完整路線號碼（例如 1A、968、A21），或者港鐵站名（例如中環、將軍澳）。",
   routeListStale:"{names}路線清單暫時更新唔到，以下結果來自內嵌路線索引（{date} 生成），搜尋照常用到；即時班次要成功連到營運商先顯示到。",
   retryUpdate:"再試更新", andJoin:"同", stopFallback:"車站 {id}",
-  unfavAria:"取消收藏{name}", favAria:"收藏{name}"
+  unfavAria:"取消收藏{name}", favAria:"收藏{name}",
+  serviceHours:"服務時間", firstLast:"首班 {first} · 尾班 {last}", singleDeparture:"只有一班 {time}",
+  nextDay:"（翌日）", daily:"每日", monFri:"星期一至五", monSat:"星期一至六",
+  satSunPh:"星期六、日及公眾假期", sunPh:"星期日及公眾假期", saturday:"星期六",
+  noServiceDay:"未有班次資料",
+  serviceSource:"首／尾班車為總站開出時間，來自運輸署公共交通班次資料（data.gov.hk GTFS，2026-12-21）；特別班次同公眾假期安排以營運商公佈為準。",
+  serviceNoData:"營運商即時數據未有提供呢條路線嘅首／尾班車時間，請查閱營運商路線時間表。",
+  operatorTimetable:"{co}路線時間表",
+  mtrServiceNoData:"港鐵即時數據未有提供首／尾班車時間，請查閱港鐵車站服務時間。",
+  mtrServicePage:"港鐵服務時間"
 },
 en:{
   appTitle:"Hong Kong Transport Arrivals", metaDesc:"Real-time KMB, Long Win, Citybus and MTR arrivals from data.gov.hk open data.",
   hkTime:"Hong Kong time", lastUpdated:"Last updated", refresh:"Refresh arrival times now", refreshTitle:"Refresh now",
   searchPlaceholder:"Search bus routes or MTR stations, e.g. 1A, 968, Central", searchLabel:"Search bus routes or MTR stations", clearSearch:"Clear search",
   langGroup:"Language / 語言", themeGroup:"Light or dark theme", themeLight:"Light", themeDark:"Dark", themeSystem:"System",
+  fontGroup:"Font size", fontLabel:"Font", fontStandard:"Standard", fontLarge:"Large", fontExtra:"Extra large",
   tabFav:"Saved", tabBus:"Bus", tabMtr:"MTR", navLabel:"Main tabs",
   footerData:"Live data: ", footerSource:"(data.gov.hk open data)", footerDisclaimer:"Arrival times are operator estimates; actual times may vary.",
   installApp:"Install on Home Screen", iosInstallHint:"For full screen, tap Safari\u2019s Share button, then \u201cAdd to Home Screen\u201d, and open it from your Home Screen.",
@@ -505,6 +607,7 @@ en:{
   indexNote:"Route search uses a built-in index (generated {date} from the official APIs); departures and stop sequences are fetched live from the operators.",
   arriving:"Arriving", minUnit:"min", minShort:"min", retry:"Try again",
   loadingEta:"Loading arrival times…", etaError:"Arrival times are unavailable right now. ", noService:"No departures", noForecast:"No forecast from operator",
+  noForecastExplain:"The operator has no forecast right now. Buses may still be running \u2014 please check the timetable at the stop.",
   busUpdating:"Updating arrival times…", busLastGood:"No new forecast received yet; showing departures last updated successfully at {time}.",
   terminus:"Terminus", terminusDirection:"End of line",
   arrivesAt:"Arrives {time}", to:"To {dest}", thisDirection:"This direction", platform:"Platform {n}", delay:"Service delay",
@@ -523,6 +626,12 @@ en:{
   favEmptyBody:"Search for a bus route and choose a direction and stop, or pick an MTR line and station, then tap the star to save it here with live arrival times.",
   searchBusRoutes:"Search bus routes", chooseMtrStation:"Choose an MTR station", favSub:"Live arrival times, updated automatically.", recent:"Recently opened",
   favAdded:"Saved", favRemoved:"Removed from saved", updatedToast:"Arrival times updated",
+  editFav:"Edit saved stop {name}", favEditTitle:"Edit saved stop", favAddedTitle:"Saved \u2014 give it a name?",
+  favCustomName:"Custom name", favCustomNamePlaceholder:"e.g. Home",
+  favGroup:"Group", groupUngrouped:"Ungrouped", groupHome:"Home", groupSchool:"School", groupWork:"Work",
+  groupCustom:"Custom group…", groupCustomName:"Custom group name", groupCustomPlaceholder:"e.g. Clinic",
+  save:"Save", cancel:"Cancel", skip:"Skip", removeFav:"Remove", favSaved:"Saved settings updated",
+  favCount:"{n} saved",
   kmbShort:"KMB / LWB", ctbShort:"Citybus", kmbFull:"Kowloon Motor Bus / Long Win Bus", ctbFull:"Citybus", mtrName:"MTR",
   busTitle:"Bus", busSub:"Enter a route number above to search KMB / Long Win and Citybus together.", commonRoutes:"Common routes",
   jointNote:"Jointly operated routes show each operator's departures separately.",
@@ -547,7 +656,16 @@ en:{
   noResultsBody:"Try a full route number (e.g. 1A, 968, A21) or an MTR station name (e.g. Central, Tiu Keng Leng).",
   routeListStale:"The {names} route list could not be updated; results below come from the built-in route index (generated {date}) and search still works. Live departures appear once the operator can be reached. ",
   retryUpdate:"Retry update", andJoin:" and ", stopFallback:"Stop {id}",
-  unfavAria:"Remove {name} from saved", favAria:"Save {name}"
+  unfavAria:"Remove {name} from saved", favAria:"Save {name}",
+  serviceHours:"Service hours", firstLast:"First {first} · Last {last}", singleDeparture:"One departure only: {time}",
+  nextDay:" (next day)", daily:"Daily", monFri:"Mon\u2013Fri", monSat:"Mon\u2013Sat",
+  satSunPh:"Sat, Sun & public holidays", sunPh:"Sun & public holidays", saturday:"Saturday",
+  noServiceDay:"No timetable data",
+  serviceSource:"First and last departures from the terminus, from Transport Department headway data (data.gov.hk GTFS, 2026-12-21). Special departures and public holiday arrangements follow the operator\u2019s announcements.",
+  serviceNoData:"The operator\u2019s live data does not include first/last bus times for this route. Please check the operator\u2019s route timetable.",
+  operatorTimetable:"{co} route timetable",
+  mtrServiceNoData:"MTR live data does not include first/last train times. Please check MTR station service hours.",
+  mtrServicePage:"MTR service hours"
 }};
 function t(key, vars){
   var s = (STR[LANG] && STR[LANG][key]) || STR.tc[key] || key;
@@ -585,6 +703,15 @@ function applyChrome(){
   $("#clearSearch").setAttribute("aria-label", t("clearSearch"));
   $("#langGroup").setAttribute("aria-label", t("langGroup"));
   $("#themeGroup").setAttribute("aria-label", t("themeGroup"));
+  $("#fontGroup").setAttribute("aria-label", t("fontGroup"));
+  $("#fontLabel").textContent = t("fontLabel");
+  document.documentElement.dataset.font = FONT_SIZE;
+  $all("[data-font-choice]").forEach(function(b){
+    var choice = b.getAttribute("data-font-choice");
+    var on = choice === FONT_SIZE;
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+    b.textContent = t(choice === "large" ? "fontLarge" : choice === "extra" ? "fontExtra" : "fontStandard");
+  });
   $all("[data-lang]").forEach(function(b){
     var on = b.getAttribute("data-lang") === LANG;
     b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
@@ -610,6 +737,20 @@ function applyChrome(){
   $("#updateBarText").textContent = t("swUpdate");
   $("#updateReloadBtn").textContent = t("swReload");
   $("#updateDismissBtn").textContent = t("swLater");
+  $("#favNameLabel").textContent = t("favCustomName");
+  $("#favNameInput").placeholder = t("favCustomNamePlaceholder");
+  $("#favGroupLabel").textContent = t("favGroup");
+  $("#favCustomGroupLabel").textContent = t("groupCustomName");
+  $("#favCustomGroupInput").placeholder = t("groupCustomPlaceholder");
+  var groupOpts = $("#favGroupSelect").options;
+  groupOpts[0].textContent = t("groupUngrouped");
+  groupOpts[1].textContent = t("groupHome");
+  groupOpts[2].textContent = t("groupSchool");
+  groupOpts[3].textContent = t("groupWork");
+  groupOpts[4].textContent = t("groupCustom");
+  $("#favEditorRemove").textContent = t("removeFav");
+  $("#favEditorSave").textContent = t("save");
+  if (!favEditorState.key) $("#favEditorCancel").textContent = t("cancel");
   syncThemeColor();
   if (typeof ROUTE_INDEX_DATE !== "undefined")
     $("#indexNote").textContent = " " + t("indexNote", {date:ROUTE_INDEX_DATE});
@@ -1245,6 +1386,10 @@ function favKey(f){
     var k = favKey(f);
     if (seen[k]){ favChanged = true; return false; }
     seen[k] = 1;
+    ["customName","group"].forEach(function(field){
+      var v = typeof f[field] === "string" ? f[field].trim().slice(0, 30) : "";
+      if (f[field] !== v){ f[field] = v; favChanged = true; }
+    });
     return true;
   });
   if (favChanged) store.set("favourites", favourites);
@@ -1261,15 +1406,30 @@ function favKey(f){
 function isFav(f){ var k = favKey(f); return favourites.some(function(x){ return favKey(x) === k; }); }
 function toggleFav(f){
   var k = favKey(f);
+  var added = false;
   if (isFav(f)){
     favourites = favourites.filter(function(x){ return favKey(x) !== k; });
     toast(t("favRemoved"));
   } else {
+    if (typeof f.customName !== "string") f.customName = "";
+    if (typeof f.group !== "string") f.group = "";
     favourites.push(f);
+    added = true;
     toast(t("favAdded"));
   }
   store.set("favourites", favourites);
   render();
+  return added;
+}
+function favGroupLabel(group){
+  if (group === "home") return t("groupHome");
+  if (group === "school") return t("groupSchool");
+  if (group === "work") return t("groupWork");
+  return group || t("groupUngrouped");
+}
+function favIdentity(f){
+  if (f.type === "mtr") return lineName(MTR_LINE[f.line]) + " · " + stationLabel(f.sta);
+  return f.route + " " + favStopName(f) + " · " + t("to", {dest:favDest(f)});
 }
 function pushRecent(r){
   var k = JSON.stringify(r);
@@ -1431,7 +1591,9 @@ function busEtaHTML(list, isTerminus){
       rmk = localized(list[i].rmk, list[i].rmkEn);
       if (rmk) break;
     }
-    return '<div class="no-service">' + esc(rmk || t("noForecast")) + '</div>';
+    if (rmk) return '<div class="no-service">' + esc(rmk) + '</div>';
+    return '<div class="no-service">' + esc(t("noForecast")) +
+      '<div class="no-service-sub">' + esc(t("noForecastExplain")) + "</div></div>";
   }
   var first = withTime[0], lab = minLabel(first.ts);
   var html = '<div class="eta-main"><span class="eta-first">' +
@@ -1575,20 +1737,81 @@ function refreshVisible(force){
 }
 
 /* ============ 收藏頁 ============ */
+/* 收藏編輯彈窗：改自訂名稱／分組／取消收藏；新收藏時可略過 */
+function openFavEditor(key, isNew){
+  var f = favourites.filter(function(x){ return favKey(x) === key; })[0];
+  if (!f) return;
+  favEditorState.key = key;
+  favEditorState.isNew = !!isNew;
+  $("#favEditorTitle").textContent = t(isNew ? "favAddedTitle" : "favEditTitle");
+  $("#favEditorSub").textContent = favIdentity(f);
+  $("#favNameInput").value = f.customName || "";
+  var preset = ["","home","school","work"].indexOf(f.group || "") >= 0;
+  $("#favGroupSelect").value = preset ? (f.group || "") : "__custom";
+  $("#favCustomGroupInput").value = preset ? "" : (f.group || "");
+  $("#favCustomGroupField").hidden = preset;
+  $("#favEditorCancel").textContent = t(isNew ? "skip" : "cancel");
+  $("#favEditor").hidden = false;
+  setTimeout(function(){ $("#favNameInput").focus(); }, 50);
+}
+function closeFavEditor(){
+  favEditorState.key = null;
+  favEditorState.isNew = false;
+  $("#favEditor").hidden = true;
+}
+function saveFavEditor(){
+  var f = favourites.filter(function(x){ return favKey(x) === favEditorState.key; })[0];
+  if (!f){ closeFavEditor(); return; }
+  f.customName = $("#favNameInput").value.trim().slice(0, 30);
+  var g = $("#favGroupSelect").value;
+  f.group = g === "__custom" ? $("#favCustomGroupInput").value.trim().slice(0, 30) : g;
+  store.set("favourites", favourites);
+  closeFavEditor();
+  toast(t("favSaved"));
+  render();
+}
+$("#favGroupSelect").addEventListener("change", function(e){
+  $("#favCustomGroupField").hidden = e.target.value !== "__custom";
+  if (e.target.value === "__custom") $("#favCustomGroupInput").focus();
+});
+$("#favEditorSave").addEventListener("click", saveFavEditor);
+$("#favEditorCancel").addEventListener("click", closeFavEditor);
+$("#favEditorRemove").addEventListener("click", function(){
+  var f = favourites.filter(function(x){ return favKey(x) === favEditorState.key; })[0];
+  closeFavEditor();
+  if (f) toggleFav(f);
+});
+$("#favEditor").addEventListener("click", function(e){
+  if (e.target === this) closeFavEditor();
+});
+document.addEventListener("keydown", function(e){
+  if (e.key === "Escape" && !$("#favEditor").hidden) closeFavEditor();
+});
+var EDIT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>';
 function favCardHTML(f){
+  var custom = (f.customName || "").trim();
+  var actions = '<span class="fav-actions">' +
+    '<button class="edit-btn" data-edit-fav="' + esc(favKey(f)) + '" aria-label="' +
+      esc(t("editFav", {name:custom || favIdentity(f)})) + '">' + EDIT_SVG + "</button>";
   if (f.type === "mtr"){
     var L = MTR_LINE[f.line];
     return '<article class="card fav-card" style="--accent:' + L.color + '">' +
       '<div class="fav-head"><div><span class="badge mtr" style="background:' + L.color + '">' + esc(lineName(L)) + "</span>" +
-      '<div class="fav-title" style="margin-top:5px">' + esc(stationLabel(f.sta)) + "</div></div>" +
-      '<button class="star-btn on" data-unfav="' + esc(favKey(f)) + '" aria-label="' + esc(t("unfavAria",{name:stationLabel(f.sta)})) + '">' + STAR_SVG + "</button></div>" +
+      (custom ? '<div class="fav-title" style="margin-top:5px">' + esc(custom) + "</div>" +
+        '<div class="fav-sub">' + esc(stationLabel(f.sta)) + "</div>"
+        : '<div class="fav-title" style="margin-top:5px">' + esc(stationLabel(f.sta)) + "</div>") + "</div>" +
+      actions +
+      '<button class="star-btn on" data-unfav="' + esc(favKey(f)) + '" aria-label="' + esc(t("unfavAria",{name:custom || stationLabel(f.sta)})) + '">' + STAR_SVG + "</button></span></div>" +
       '<div class="eta-panel" data-eta-panel="' + esc(mtrEtaKey(f.line, f.sta)) + '"></div></article>';
   }
   return '<article class="card fav-card" style="--accent:' + coColor(f.co) + '">' +
     '<div class="fav-head"><div><span class="route-no">' + esc(f.route) + "</span> " + coBadge(f.co) +
-    '<div class="fav-title" style="margin-top:4px">' + esc(favStopName(f)) + "</div>" +
-    '<div class="fav-sub">' + esc(t("to",{dest:favDest(f)})) + "</div></div>" +
-    '<button class="star-btn on" data-unfav="' + esc(favKey(f)) + '" aria-label="' + esc(t("unfavAria",{name:f.route + " " + favStopName(f)})) + '">' + STAR_SVG + "</button></div>" +
+    (custom ? '<div class="fav-title" style="margin-top:4px">' + esc(custom) + "</div>" +
+      '<div class="fav-sub">' + esc(favStopName(f)) + " · " + esc(t("to",{dest:favDest(f)})) + "</div>"
+      : '<div class="fav-title" style="margin-top:4px">' + esc(favStopName(f)) + "</div>" +
+        '<div class="fav-sub">' + esc(t("to",{dest:favDest(f)})) + "</div>") + "</div>" +
+    actions +
+    '<button class="star-btn on" data-unfav="' + esc(favKey(f)) + '" aria-label="' + esc(t("unfavAria",{name:custom || (f.route + " " + favStopName(f))})) + '">' + STAR_SVG + "</button></span></div>" +
     '<div class="eta-panel" data-eta-panel="' + esc(busEtaKey(f)) + '"></div></article>';
 }
 function renderFav(){
@@ -1601,8 +1824,22 @@ function renderFav(){
       '<button class="btn secondary" data-goto="mtr">' + esc(t("chooseMtrStation")) + "</button></div></div>" +
       recentsHTML();
   }
-  return '<h1 class="view-title">' + esc(t("favTitle")) + '</h1><p class="view-sub">' + esc(t("favSub")) + "</p>" +
-    '<div class="fav-grid">' + favourites.map(favCardHTML).join("") + "</div>";
+  /* 分組次序：屋企、學校、公司、自訂分組（按首次出現）、未分組最後 */
+  var order = ["home","school","work"];
+  favourites.forEach(function(f){
+    var g = f.group || "";
+    if (g && order.indexOf(g) < 0) order.push(g);
+  });
+  order.push("");
+  var html = '<h1 class="view-title">' + esc(t("favTitle")) + '</h1><p class="view-sub">' + esc(t("favSub")) + "</p>";
+  order.forEach(function(g){
+    var items = favourites.filter(function(f){ return (f.group || "") === g; });
+    if (!items.length) return;
+    html += '<h2 class="fav-group-label">' + esc(favGroupLabel(g)) +
+      "<small>" + esc(t("favCount", {n:items.length})) + "</small></h2>" +
+      '<div class="fav-grid">' + items.map(favCardHTML).join("") + "</div>";
+  });
+  return html;
 }
 function recentsHTML(){
   if (!recents.length) return "";
@@ -1908,6 +2145,96 @@ window.addEventListener("resize", function(){
   routeMapResizeTimer = setTimeout(function(){ if ($("#routeMap")) updateRouteMap(); }, 150);
 });
 
+/* ============ 首／尾班車（總站開出） ============
+   來源：運輸署「公共交通服務班次資料」GTFS（data.gov.hk，2026-12-21 生成檔），
+   由 frequencies 班次時段同定時班次整理出星期一至五／星期六／星期日首尾班。
+   只收錄無歧義路線：主路線同全部變體（特別班次／改道）整理結果一致先顯示；
+   其餘路線（變體方向或時段互相矛盾）唔估，改顯示營運商時間表連結。
+   編碼：路線|K=九巴龍運 C=城巴 B=聯營|去程|回程；每方向係
+   「首班-尾班」（分鐘，十六進制），三組依次係平日／星期六／星期日，
+   三組相同只寫一組，空組即該日未有班次資料。 */
+var SERVICE_HOURS_DATA = "12M|C|1a4-217,,|;13|C|186-5a0|18b-587,18b-587,;15B|C|,,41a-492|;18P|C|168-20d,,|14a-214,,;18X|C|1a4-49c,1a4-49c,21c-49c|1a4-49c,1a4-49c,21c-49c;19P|C|1a4-1a4,,|;1M|C|186-5a0|;1P|C|1b8-210,,|;2|C|159-5a0|19a-5dc;20|C|154-5b4|14f-4e7,14f-4ec,14f-4dd;20A|C|154-555,154-564,154-564|195-528,1e0-528,1e0-528;20X|C|168-564|;22|C|154-58c|159-5af;22D|C|1a9-587|;22M|C|163-57d|;22S|C|168-582|;22X|C|172-56e|;23|C|159-5a0|186-5cd;23B|C|19f-1c2,,|1ae-3e3,,;23X|C|1d6-1d6,,|;25A|C|186-5b6,186-5b6,1a4-5b6|;27|C|186-58c,186-58c,1e0-58c|;2A|C|14a-5aa|177-5d7;2X|C|145-5af|168-5dc;30X|C|190-4c4,190-4c4,1a4-4c4|1ae-4e7,1ae-4e7,1c2-4e7;314|C|,,29c-422|;33X|C|1a4-4ec,1c2-4ec,1c2-4ec|;37A|C|18c-56a,18c-56a,1a8-56a|;37B|C|262-570,262-570,1ae-570|;37X|C|168-258,168-258,|;382|C|1b3-1e0,,|424-438,,;3A|C|1ae-1b3,,|3bb-3c5,,;40|C|168-564|18d-594,18d-594,18b-594;40P|C|190-1bf,,|;41A|C|186-564,186-564,1a4-564|195-564,195-564,1b3-564;42|C|168-250,168-250,|164-24d,164-24e,;42C|C|442-460,,|1e5-203,,;48|C|144-5ba|;49X|C|1cc-1cc,,|;50|C|168-3fc|2d0-5a0;50M|C|168-582|;511|C|1d6-208,,|;56|C|226-4ba,186-4ba,186-4ba|235-519,195-519,195-519;56A|C|186-42e,,|186-488,,;580|C|17c-56e,1f4-56e,1f4-56e|212-5aa;581|C|190-53c|172-532;582|C|1e0-4ce,1e0-528,1e0-528|;586|C|1d6-1d6,,|438-438,,;587|C|1cc-1cc,,|447-447,,;589|C|1c2-1e5,,|438-456,,;592|C|15e-5af,15e-5af,15e-5a0|168-5cd,168-5cd,168-5c3;595|C|168-591|;608P|C|1b3-1d6,,|424-43d,,;629|C|23a-23a,276-276,276-276|;63|C|168-492,168-492,|1a4-474,1a4-474,;65|C|,,1a4-474|,,1d6-4a6;679|C|1a4-1c2,,|;682|C|154-596|163-58c;682P|C|1b8-1e5,,|;694|C|172-596|154-596,168-596,168-596;694S|C|1c2-1d6,,|429-43d,,;6A|C|1a4-1f4,1a4-1f4,|;70|C|140-58c|15e-5aa;701|C|159-5af|;701A|C|168-564|;701S|C|23-87|;702|C|159-5b4|;702B|C|258-3cc,258-438,258-438|;702S|C|1a4-3ac,,|;70P|C|154-479|23a-497;71|C|14f-244,,|16d-25d,,;71P|C|1db-1db,1db-1db,|;72|C|136-5a0|168-5be;720X|C|1b8-1d6,,|;72A|C|136-582|15e-5b4;73P|C|1bd-1c7,,|;75|C|1a4-1fe,,|410-474,,;77|C|168-56a|154-5af;770|C|1b8-56e,1a9-56e,1a9-56e|19f-55f;77X|C|1cc-1e0,,|;780|C|14f-578|177-5be;780P|C|1b3-203,1b3-203,|;78C|C|226-3de,154-492,154-492|2d0-4ec,2a8-4c4,2a8-4c4;78P|C|1bd-1bd,,|;78X|C|154-208,,|;79|C|186-4b0,1a4-4b0,1a4-4b0|1f4-500;790|C|190-4b0|2d0-5a0;792M|C|159-564|186-591;793|C|14a-582|154-5af,168-5af,177-5af;795|C|1c2-1ea,,|42e-44c,,;795X|C|14a-582|172-5aa;796S|C|28-168|;796X|C|145-5aa|;797|C|168-5a0|;798|C|159-564|168-5a5,168-5a5,1a4-5a5;798A|C|1a9-1a9,,|447-447,,;798P|C|1ef-1ef,,|190-190,,;79P|C|1a9-1c7,,|438-451,,;79X|C|14f-474,14f-4b0,14f-4b0|1c2-5a0,23a-5a0,23a-5a0;8|C|14a-5a0|177-5cd;81|C|163-57d|168-5b2;81A|C|19f-1ae,,|3c5-3c5,,;82|C|140-5a0|212-5c8,168-5c8,168-5c8;82S|C|195-1ae,,|19a-1cc,,;82X|C|190-4b0,190-4b0,1a4-4b0|;88X|C|1d1-1e0,,|429-43d,,;8H|C|1bd-4ab|26c-4c4;8X|C|146-5a0|168-5cd;90B|C|186-564|21c-58e;90C|C|1a4-1b3,,|;91|C|159-591,159-591,168-591|181-5c8,181-5c8,195-5c8;91A|C|1ae-1b8,,|1ae-1c2,,;93|C|1a4-1b3,,|;930B|C|1d1-1d1,,|;933|C|1a9-1ef,,|43d-48d,,;93A|C|1ae-1ae,,|;93C|C|1ae-1ae,,|;94A|C|168-456|;950|C|1ae-1bd,,|442-442,,;952P|C|1a4-219,1b1-219,|;955|C|1c2-1c2,,|444-444,,;95P|C|3a2-3b1,,|;962A|C|1a4-1f4,1a9-1f4,|;962G|C|424-456,,|;962P|C|19f-1fe,1aa-1fe,|;962X|C|,1fe-591,15e-591|,22b-5be,16d-5be;969N|C|136-136|;969P|C|18c-21d,19f-21c,|;969X|C|1ae-1db,1c7-1db,|;97|C|14a-249,,|230-249,,;970|C|14f-589|154-5be,154-5be,168-5be;971|C|14a-58c|154-596;98|C|12c-5be|136-5cd;982C|C|1c2-1da,,|;986|C|1ae-1ea,,|;987|C|3fc-488,,|;989|C|1a9-1e5,,|;A10|C|14a-546|19a-5b4;A11|C|136-582|14f-5be;A12|C|14a-546|1a4-5af;A17|C|14a-1c2|50a-582;A20|C|18b-36b|2d0-5a0;A21|C|13b-5a0|14a-5a0;A22|C|14a-582|140-5aa;A23|C|136-514|29e-5aa;A25|C|136-514|258-5be;A28X|C|15e-1b8|;A29|C|13b-582|172-5aa;B13|C|168-5be|168-5be;B14|C|1e0-564|1e0-4ec;B15|C|,168-5be,168-5be|,168-5be,168-5be;B3A|C|168-53c|19a-587;B3M|C|,24e-4a6,24e-4a6|;B3X|C|177-569|195-532,195-56e,195-56e;B5|C|154-5b4|186-5eb;B7|C|17c-4ec|1ae-53c;B8|C|168-4ce|1b3-53c;E11|C|140-2f8|140-5a0,3de-5a0,3de-5a0;E11A|C|320-5a0|1e0-3c0,140-3c0,140-3c0;E11B|C|30c-58c|1e0-3bb,18b-3bb,18b-3bb;E11S|C|17c-1d6,,|;E18|C|19a-1ea,,|;E21|C|14a-3b6|352-5a0;E21A|C|1c2-3b6|352-528;E21B|C|154-33e|3ca-596;E21C|C|186-186,,|43d-43d,,;E21D|C|14a-33e|3ca-5a0;E21X|C|1d4-1d4,1d4-1d4,|;E22|C|14a-5a0|14a-5a0;E22A|C|140-500|1a4-596;E22C|C|168-181|401-4b5,43d-4b5,43d-4b5;E22P|C|19a-1b8,,|41f-43d,,;E22S|C|195-1bd,,|41f-41f,,;E22X|C|19e-1bc,,|426-444,,;E23|C|145-30c|320-5a0,32a-5a0,32a-5a0;E23A|C|32a-5a0|14a-30c;E28|C|1b8-41f,,|;H2|C|294-438|;H2K|C|401-546|;H3|C|258-3fc|;H4|C|294-438|;N11|C|50-104|6e-122;N20|C|32-32|;N21|C|5a-136|14-118;N21A|C|1e-3c|12c-12c;N23|C|d7-131|f-46;N26|C|10e-145|14-14;N29|C|e6-122|f-46;N50|C|111-12f|4b-69;N72|C|a-12c|1e-154;N8P|C|23-140|;N8X|C|f-13b|1e-14a;N90|C|a-12c|1e-154;N930|C|13b-14f|5f-5f;N952|C|136-154|32-46;N962|C|0-145|2d-159;N969|C|f-12c|41-14a;NA10|C|127-127|41-41;NA11|C|104-122|28-3c;NA20|C|10e-10e|19-19;NA21|C|28-118|;NA29|C|e6-131|23-5f;NR61|C|1a4-1f9,,|424-460,,;NR88|C|172-29e,1db-29e,21c-2da|410-528,3e8-410,3f2-46a;S52|C|148-580|160-598;S52A|C|177-1ae|401-401;S52P|C|1b6-21a,1b6-21a,|;X15|C|,258-258,258-258|488-4ec,438-4ec,438-4ec;X8|C|1ef-1ef,,|;X9|C|,3fc-41a,3de-456|;X962|C|42e-48d,,|;X970|C|1d6-1d6,,|;1|K|14f-58c|186-5cd;10|K|168-591|;108|K|14a-546,163-546,1cc-546|190-582,1a4-582,24e-582;11A|K|1ef-31b,,|;11B|K|15e-58c|186-5af;11C|K|14a-5aa|154-582;11D|K|14a-5a0|172-5c3;11K|K|168-582|186-5a0,186-5a0,186-2d0;11X|K|14a-591|172-5be;12|K|154-58c|17c-5b4;12A|K|15e-5b4|14a-596;13|K|177-3cf|177-4bf,2df-4bf,2df-4bf;13M|K|14f-5aa|;13P|K|1cc-1cc,,|;13X|K|145-582|190-5a0;14|K|13b-591,13b-591,14f-591|17c-5c3;14B|K|159-5c3|159-5be;14D|K|195-1ae,,|19a-3b1,,;14H|K|1e0-4b0|;14X|K|168-564|;15|K|14a-591|172-5be;15A|K|14f-5a5|14f-5af;15X|K|1ae-474,,|424-460,,;16|K|14f-596|168-5c3;16M|K|14f-5aa|;16P|K|1d6-1d6,,|42e-42e,,;16X|K|1db-2d0,258-3c0,|42e-564,384-564,;17|K|168-5aa|159-5aa;17A|K|1fe-32a,,|;17P|K|19f-19f,,|;18|K|168-578|;19|K|145-5be|168-5dc;1A|K|13b-58c|168-5d2;2|K|177-5c3|14a-596;203C|K|14a-4ec|258-564,26c-564,17c-564;203E|K|159-582|195-5be;203S|K|1d1-1d1,1d1-1d1,|;208|K|154-4ec,154-4ec,21c-474|17c-528,17c-528,244-49c;21|K|154-57d|181-5af;211|K|14a-5e6|;211A|K|,,1fe-4ce|;213A|K|186-1d6,,|;213B|K|195-1e0,,|;213D|K|14a-55a|;213E|K|181-3d9,181-465,181-465|30c-550;213M|K|12c-618|;213S|K|168-21c,,|;213X|K|15e-564,186-564,186-564|;214|K|140-5a0|154-5be;214P|K|195-195,,|;215P|K|1e0-1e0,1e0-1e0,|;215X|K|14a-569,14a-569,159-569|190-5be;216M|K|159-5c8|;219X|K|195-5a0|;224X|K|186-4ec,186-4ec,|;23|K|172-5b9|;230R|K|258-4ec,21c-50a,21c-50a|294-528,294-546,294-546;230X|K|1cc-1ea,1cc-1ea,|;234A|K|168-5a0|186-5be;234B|K|15e-564|15e-578;234C|K|1ae-1cc,1b8-1c2,|438-474,,;234D|K|1b3-1c7,,|442-456,,;234P|K|1ea-1ea,1ea-1ea,|;234X|K|1c2-5a0|177-564;235|K|14a-5af|;235M|K|159-5af|15e-5c8;238M|K|154-5a0|168-5d7;238P|K|1c2-1f8,1d6-1f8,|;238X|K|168-582|1a4-5be;23M|K|14a-5a0,154-5a0,154-5a0|;24|K|159-59b|;240X|K|1bd-1fe,,|429-45b,,;241X|K|140-5a5|15e-5af;242X|K|1d6-1e5,,|433-447,,;243M|K|15e-582|186-5a5;243P|K|1b8-1e0,,|;248M|K|14f-5eb|;249M|K|159-5eb|;249X|K|168-564|168-564;251A|K|145-5f5|;251B|K|14a-5f0|;251C|K|168-528|;251M|K|1a4-21c,,|;252B|K|1b8-1d6,1c2-1d6,|;253|K|159-57d|;258A|K|19f-1bd,,|;258D|K|136-5a5|14f-5be;258S|K|1a4-1d1,1a4-1c2,|;258X|K|1c7-1c7,,|43d-451,,;259B|K|1b8-1d1,,|;259C|K|1b8-1db,,|;259D|K|140-5a5|14a-5dc,14a-5dc,15e-5dc;26|K|13b-596,13b-596,14a-596|172-5d6;260B|K|1b8-1db,,|;260C|K|19f-1f9,,|447-479,,;260X|K|136-578|19a-5dc;261|K|14a-573|15e-5a0;261P|K|190-1b8,1b8-1b8,|;261S|K|19f-19f,,|;261X|K|195-44c,212-42e,212-42e|1a4-44c,21c-438,21c-438;263|K|140-587|15e-5af;263A|K|1bd-1c7,,|44c-44c,,;263B|K|1b8-1c7,,|442-44c,,;263C|K|1b3-438,,|18b-42e,,;264X|K|1b3-3c0,258-474,258-474|249-3b1,249-465,249-465;265B|K|140-582|186-5d2;265M|K|136-59b|177-5d2;265P|K|1c2-1c2,,|438-44c,,;267X|K|1bd-1d1,,|433-447,,;268|K|159-564|17c-5c8;268A|K|1a9-1b8,,|43d-43d,,;268C|K|13b-5b9|14a-5dc;268M|K|1a4-546|26c-5d2;268X|K|14a-5be|172-5dc;269B|K|140-5b4|18b-5d7;269C|K|131-582|163-5be;269D|K|136-591|154-5af;269M|K|140-5b4|181-5d7;269X|K|1b3-1d1,,|442-442,,;26M|K|14f-582|;26X|K|433-447,,|1bd-1db,,;27|K|13b-5be|;270|K|14a-5be|;270A|K|14a-564|177-5b4;270B|K|15e-528|23a-5a5;270C|K|1c2-1c2,,|438-438,,;270E|K|497-569,45b-569,45b-569|;270P|K|1b8-1b8,,|;270S|K|2d-96|;271A|K|1e5-1e5,,|438-438,,;271B|K|1ae-438,,|1cc-45b,,;271P|K|1b3-1d1,,|;271S|K|64-64|;271X|K|41a-483,,|;272E|K|1bd-1db,,|3f2-456,,;272K|K|186-46c,186-46a,|;272S|K|1ae-23a,1c2-20d,|40b-483,442-45b,;272X|K|1d1-442|1ea-541,2d5-541,2d5-541;273|K|14a-5be|;273A|K|145-5d7|;273B|K|14a-5be|;273C|K|19f-19f,,|;273P|K|1bd-1e0,1c2-1e0,|;274|K|190-1d1,,|;274P|K|1a4-40b,1b3-40b,1b3-40b|1a4-4b0;274X|K|400-47b,424-442,|;275R|K|,,1c2-438|,,244-465;275X|K|1a9-1d1,,|43d-465,,;276|K|145-5aa|154-5dc;276A|K|136-5a5|154-5e1;276B|K|136-5a0|172-5d2;276C|K|1ae-456,,|19a-44c,,;276P|K|145-5aa|154-5dc;277A|K|1ae-29e,226-442,226-442|42e-51e,1fe-51e,1fe-51e;277B|K|429-429,,|172-17c,,;277P|K|186-1a4,,|41a-438,,;277X|K|12c-5be|145-5dc,159-5dc,159-5dc;278A|K|14a-456,14a-456,1e0-456|1ae-56e,1ef-56e,1ef-56e;278K|K|140-5dc|;278P|K|1ae-1c2,,|;278X|K|13b-596|154-5c3,168-5c3,168-5c3;279A|K|1a4-21c,,|;279B|K|1b8-1e0,,|;279X|K|140-5b9|14a-5a0;27X|K|1d1-1ef,,|442-456,,;28|K|154-58c|17c-5be;280X|K|154-546|1b3-5be;281|K|140-5eb|;281A|K|14a-578|186-5be;281B|K|19a-1f4,19a-1f4,|;281E|K|438-44c,,|;281X|K|195-1ef,195-1ef,|;282|K|168-5a0|;283|K|168-5a0|;284|K|168-5a0|;285|K|154-5be|;286A|K|14a-267|;286C|K|168-528|1b8-56e,203-56e,203-56e;286D|K|1c7-1c7,,|43d-43d,,;286P|K|1b8-1f4,,|;286X|K|14a-5a0|;287|K|1fe-546|19f-541;287D|K|438-44c,,|;287P|K|1b8-1e0,,|;287X|K|13b-59b|;288|K|140-5be|;288A|K|1c2-1cc,,|;288C|K|1ab-1b3,,|;288D|K|393-393,,|;289R|K|,31b-465,31b-465|,1a4-32a,1a4-32a;28B|K|17c-528,17c-528,1a4-4ec|181-370,181-375,1a4-37f;28S|K|1c7-1d6,,|;290|K|13b-59b,14f-59b,14f-59b|13b-596,14a-596,14a-596;290A|K|13b-5b4|145-5b4,15e-5b4,15e-5b4;290E|K|1b3-410,,|19f-42e,,;290X|K|136-546|14a-582;291P|K|429-43d,,|;292P|K|1c2-1c2,,|;293S|K|f0-12c|23-5f;296A|K|14a-5e6|;296C|K|15e-578|17c-5b4,190-5b4,190-5b4;296D|K|15e-578|1a4-5a0;296M|K|168-591|15e-5aa;296P|K|1d1-1d1,,|429-429,,;297|K|14a-564|186-5a0;297P|K|1db-1ea,,|;298|K|1d1-564,3fc-564,4ce-564|;298E|K|181-2cb|;298F|K|2e4-4ab,2e4-4ab,2e9-4ab|;298X|K|1c2-29e,258-348,|41f-555,447-573,;299X|K|168-5a0|1a9-5a0,177-5a0,177-5a0;29M|K|15e-5a0|;2A|K|14a-5a0|15e-5cd;2B|K|154-58c|172-5aa;2D|K|14f-591|13b-573;2E|K|15e-596|159-596;2F|K|14f-582|17c-5af;2P|K|43d-43d,,|;2X|K|186-50a|226-56e;30|K|154-596|14a-5a0;30X|K|168-587|22b-5a0,21c-5a0,21c-5a0;31|K|159-5af,159-5af,168-5af|;31A|K|1ae-1c2,,|;31B|K|14f-5aa|168-5af;31M|K|154-5af|16d-5c8;31P|K|1c7-1e5,,|;32|K|15e-58c|177-5b4;32H|K|1e0-492|23a-4ce;32M|K|14a-591|;33|K|186-564,,|19f-569,,;33A|K|154-578|154-5b4;33B|K|,186-50a,186-50a|,19f-52d,19f-52d;33R|K|,1a4-258,1a4-258|,393-447,393-447;33X|K|1e5-1e5,,|40b-433,,;34|K|14f-582|16d-5b4;34M|K|159-5a5|;35A|K|13b-582|186-5be;35X|K|1c7-1db,1c7-1db,|438-546,438-546,;36|K|14a-5b9|;36A|K|140-582|;36B|K|14a-58c|181-5c8;36M|K|14a-5af|159-5be;36X|K|1d6-212,,|;37|K|1a4-5b9,17c-5b9,17c-5b9|140-59b,14a-59b,14a-59b;373|K|1a4-1c2,,|41a-492,,;37M|K|168-5b4|;37X|K|1c7-21c,,|;38|K|131-5cd|131-5cd,131-5cd,13b-5cd;38A|K|159-59b,159-591,159-591|177-5b9,177-5af,177-5af;38B|K|1d1-1d1,,|447-447,,;38P|K|1b3-1c2,,|424-424,,;39A|K|15e-5c8|;39M|K|159-5c8|;3B|K|14f-20d,,|389-401,,;3C|K|14a-596|177-5c8;3D|K|154-5aa|154-5b9;3M|K|15e-596|168-5a5;40|K|154-5b4|14a-5b4,159-5b4,159-5b4;40A|K|442-442,,|;40B|K|1b8-1b8,,|;40E|K|1b8-1cc,,|438-456,,;40P|K|172-50a,181-50a,1a4-50a|21c-555;40X|K|13b-59b|154-5be;41A|K|154-564|1c7-5b4,1c7-5b4,19f-5b4;41M|K|14f-59b|16d-5b4;42|K|14a-5aa|140-5aa;42A|K|140-591|17c-5b9;42C|K|140-5b4|140-5b9;42M|K|140-5a5|159-5be;43|K|154-5a0|168-5af;43A|K|168-582|168-5a0;43B|K|154-596|177-5a0;43D|K|1a4-1ae,,|;43M|K|159-5c8|;43P|K|1b8-1f4,1c2-1e0,|42e-45f,442-456,;43S|K|1d6-1d6,,|447-447,,;43X|K|13b-59b|14a-5be;44|K|14a-58c|168-5be;44M|K|14a-5aa|16d-5cd;45|K|15e-5af|14f-5af;46|K|18b-5a5|163-591;46S|K|1bd-1d1,,|442-456,,;46X|K|13b-5a5|13b-5b4;47X|K|14a-5a5|154-5b9;48P|K|1c7-45b,,|1b3-447,,;48X|K|14a-5a8|154-5c8;49|K|1a4-1c2,,|406-41a,,;49A|K|190-21c,,|3fc-474,,;49M|K|168-5a0|;49P|K|442-456,,|;49X|K|14a-5b4|14a-5b4;5|K|14a-5a0|172-5cd;51|K|168-578|;52P|K|1e0-1e0,,|;52X|K|131-573|168-5c3;53|K|15e-591|172-5af;54|K|145-57d|;57M|K|14f-573|186-5af;58M|K|12c-582|16d-5be;58P|K|438-49c,,|;58X|K|14a-582|186-5c8;59A|K|1a4-3de,,|276-492,,;59M|K|14a-5a0|172-5ce;59X|K|131-582|172-5c8;5A|K|186-514,186-514,208-47e|1ae-550,1ae-550,235-4ab;5C|K|145-58c|22b-5be,17c-5be,17c-5be;5D|K|168-528|;5M|K|159-5a0|;5P|K|1ae-1e0,,|433-492,,;5R|K|1a4-528|;6|K|177-5c3|14a-596;600|K|140-3fc,140-474,186-474|2d0-596;600X|K|1c2-1e0,,|41a-438,,;603|K|140-582|1c7-5be,1c7-5be,1ae-5be;603P|K|429-44c,,|;603S|K|190-21b,,|;60M|K|154-5a0|17c-5c8;60X|K|154-578|170-5be;613|K|154-58c|168-5a0;613A|K|195-1cc,,|41a-438,,;61M|K|145-57d|186-5be;61P|K|1ae-1e5,,|447-479,,;61X|K|13b-578|172-5af;62P|K|14f-23f,14f-23f,|;62X|K|23a-5a0,23a-5a0,14f-5a0|159-5dc;63|K|186-582|186-582;63X|K|14a-5a5|172-5be;64K|K|140-5aa|154-5aa;64P|K|456-4a1,,|;64S|K|1ae-1d6,,|;64X|K|1b3-1b3,,|;65K|K|19f-20d,,|;65X|K|1a4-1a4,,|;66M|K|14f-582|17c-5b4;66X|K|13b-569|181-5b9;673|K|21c-4ce|276-582;673P|K|190-1fe,190-1fe,|;67M|K|12c-58c|172-5c8;67X|K|145-573|186-5c8;68|K|159-591|;68A|K|140-58c|163-5cd;68E|K|14f-5a0|172-5d2;68F|K|168-582|;68M|K|172-5d2|14a-5aa;68X|K|145-5b9|168-5e1;69|K|186-564|186-564;69C|K|159-258,18b-1e0,|40b-474,,;69M|K|177-5cd|136-59b;69P|K|18b-1f4,,|;69X|K|13b-58c|163-5d2;6C|K|145-5aa|154-5b4,154-5b4,154-5aa;6D|K|14a-5b4|14a-5b4;6E|K|1cc-1cc,,|43d-43d,,;6F|K|16d-5a5|168-5a5;6P|K|1a4-1b8,,|44c-44c,,;7|K|17c-5be|14a-58c;71A|K|14a-5be|168-5dc;71B|K|14f-5be|;71K|K|168-5be|172-5c8;71S|K|,,168-5d7|;72|K|15e-5a5|168-5b4;72A|K|14a-4ec|154-4fb;72C|K|1a4-1a4,,|;72K|K|14a-5cd|;72X|K|13b-582|16d-5c8;73A|K|168-59f|154-5af;73F|K|1b8-1b8,,|424-424,,;73K|K|154-582|168-564;73P|K|19f-1a9,,|42e-442,,;74|K|1e0-1e0,,|438-438,,;74A|K|168-528,168-4ec,168-4ec|18b-54b,18b-50f,18b-50f;74C|K|1a4-1e0,,|;74D|K|21c-4ec|258-541;74E|K|1a4-1c2,,|42e-442,,;74F|K|1a9-1d1,,|424-438,,;74P|K|1e0-447,,|1b3-43d,,;74R|K|,1c2-276,1c2-276|,3b1-465,3b1-465;74X|K|13b-5aa|14a-5b4;75K|K|145-5a5|16d-5a0;75P|K|1b8-1b8,,|;75X|K|14a-5af|15e-49e,15e-4a1,15e-4a1;76|K|168-564|;76A|K|186-492,186-492,|;76K|K|168-582|159-578,159-578,15e-578;77|K|168-4b0|19a-4e2;77K|K|163-57d|168-582;78|K|1a4-1b8,,|;78A|K|13b-5cd|;78K|K|14a-578|15e-582;78S|K|23a-23a,23a-267,23a-267|3f7-3f7,37f-3cf,37f-3cf;79K|K|154-578|168-546;7B|K|177-5aa|168-587;7M|K|15e-5a0|;8|K|172-5be|14a-5be;80|K|13b-5aa|154-5be;80A|K|1b8-1b8,,|;80K|K|14a-5be|14a-5c3;80P|K|19a-21c,,|;80X|K|154-5a0|168-5a0;81|K|14a-582|177-5b4;81C|K|13b-578,13b-578,14a-578|190-5c3;81K|K|14a-5af|159-5cd;82B|K|1b3-1e5,,|;82C|K|1a9-1f9,1ae-1ea,|43d-451,,;82D|K|208-465,,|1b3-442,,;82K|K|168-56e|172-56e;82X|K|154-4a6,154-46a,|;83A|K|1a9-20d,,|;83K|K|159-5a5,159-5a5,159-5a4|;83P|K|1ae-1b8,,|;83S|K|195-492,195-492,|1a9-4a6,1a9-4a6,;85|K|154-56e|181-5a0;85A|K|14a-5af|177-5c8;85B|K|1a4-1a4,,|;85K|K|14a-5a5|159-5cd,159-5c3,159-5c3;85M|K|14a-5a0|;85P|K|1b3-1b3,,|429-429,,;85S|K|1d1-1e0,,|;85X|K|145-582|186-5af;86|K|154-58c|168-5b9;86A|K|280-59b|299-59b;86C|K|14a-58c|168-5b4;86K|K|14a-5a5|154-5cd;86S|K|190-1d1,1d1-1d1,|384-3fc,,;87B|K|14a-578|186-5b4;87C|K|230-30c|3c0-546;87D|K|14a-582|168-5be;87P|K|1b0-1cc,,|;88|K|14a-5a0|14a-5be;88K|K|14a-5b4|14a-5c8;89|K|14a-5b4|14a-5b4;89B|K|168-1e0|3de-456;89C|K|14a-5a0|159-5a0;89D|K|140-5a0,140-5a0,14a-5a0|15e-5aa;89X|K|154-5a0|15e-5a0;8P|K|168-58c|;9|K|14f-591|177-5be;90|K|1ba-438,,|;900|K|186-442,186-30c,|3e8-532,3e8-532,;900X|K|1c2-1c2,,|;91|K|14a-582|168-541;91B|K|203-217,,|;91M|K|154-596|168-5aa;91R|K|1ef-1ef,,3fc-474|;91S|K|19f-1e5,,|;92|K|14a-591|168-564;934|K|186-30c,1bd-30c,21c-30c|3c0-564,302-564,3c0-564;934A|K|1c2-1d6,,|447-45b,,;936|K|1f4-348,1f4-348,1a4-348|384-564;93A|K|14a-5a0|168-5b4;93K|K|136-5a0,136-5a0,14a-5a0|168-5aa;93M|K|19a-1a9,,|;93P|K|1b3-1d1,,|429-447,,;94|K|181-546,186-546,1c2-546|159-51e,168-51e,1a4-51e;95|K|159-596|177-5aa;96|K|186-447,203-456,203-456|1a9-44c,21c-456,21c-456;960|K|12c-56e|168-5dc;960A|K|456-456,,|;960B|K|19f-1c7,,|433-433,,;961P|K|1c7-1c7,,|;961S|K|1b3-1d1,,|;968|K|136-582,145-582,145-582|186-5c8;968A|K|1b3-1d1,,|;968X|K|19f-1e0,,|41f-46f,,;96R|K|,1c2-456,1c2-44c|,212-492,212-492;97|K|1c2-438,,|1c2-438,,;978|K|154-564,168-564,168-564|258-58c;978A|K|1ae-1c7,,|43d-43d,,;978B|K|1ae-1ba,,|;98|K|154-5a0|;98A|K|140-5cd,140-5cd,14a-5cd|;98C|K|13b-578|186-5b4,190-5b4,190-5b4;98D|K|13b-582|186-5be;98E|K|1bd-1e5,,|429-43d,,;98S|K|19a-1d6,,|429-465,,;99|K|168-596,172-596,172-596|16d-596;99R|K|,,1fe-4ce|,,1c2-492;B1|K|154-4fb|190-55f;B10|K|168-5be|168-5be;B9|K|1ea-4b0,168-4b0,168-4b0|267-546,1b3-546,1b3-546;B9A|K|,21c-2d0,21c-2d0|,3fc-528,3fc-528;K12|K|168-52d|175-528;K14|K|1a4-258,1a4-258,|;K17|K|168-5d0,168-5d0,|172-5dc,172-5dc,;K18|K|168-5d0,168-5d0,|172-5dc,172-5dc,;N213|K|1e-3c|;N214|K|10e-12c|;N216|K|5-154|0-140;N237|K|3c-12c|;N241|K|1e-168|a-145;N252|K|41-5f|;N260|K|0-14a|1e-168;N269|K|0-12c|3c-168;N271|K|32-145|2d-12c;N283|K|2d-69|;N287|K|37-73|;N290|K|32-50|104-118;N293|K|0-14a|23-13b;N36|K|37-73|;N373|K|1e-12c|0-136;N39|K|3c-78|;N3D|K|2d-2d|131-131;N41X|K|4b-69|;N78|K|1e-96|d2-12c;N960|K|118-118|55-55;NB73|K|0-14a|582-6ea;P960|K|195-276,,|3c0-4ec,,;T270|K|1b3-1c7,,|43d-43d,,;T277|K|1ae-1d1,,|41a-447,,;W3|K|13b-3fc,195-4b0,195-4b0|2ee-582,276-582,276-582;W4|K|,1e0-4ce,1e0-4ce|;X42P|K|1b8-1d6,,|;X6C|K|190-4b0,,|1ef-4fb,,;X89D|K|1a4-1e0,,|424-451,,;101|B|14a-5be|14a-5be;102|B|168-5a0|168-5a0;102P|B|1c9-447,,|1b3-447,,;103|B|168-5a0|186-5a0,186-5a0,190-5a0;104|B|159-596|159-596;106|B|154-5a0|14f-5a0;106A|B|1bd-1db,,|;107|B|172-5a0,172-5a0,195-5a0|168-5a0,168-5a0,195-5a0;107P|B|1d6-1f9,1de-1f9,|438-44c,438-44c,;109|B|195-5a6,1a4-5a6,1b8-5a6|1a4-5a6,1a4-5a6,1b8-5a6;111|B|181-5c0,181-5c0,186-5c0|186-5c0;111P|B|1ab-1e0,1b8-1db,|447-460,,;112|B|190-5be|17c-5be;113|B|168-5a0,168-5a0,186-5a0|186-5a0;115|B|195-573,1b3-573,1b3-573|1b3-596;115P|B|1ea-1f9,,|;116|B|163-5be|186-5be;117|B|1a4-519,1a4-519,294-456|1a4-519,1a4-519,294-456;118|B|16d-5a0|16a-5a0,16a-5a0,16d-5a0;118P|B|19a-203,19a-1f8,|3f9-46f,,;170|B|168-591|168-591;171A|B|1bd-208,,|;171P|B|1b3-1fe,1cc-1cc,|;182|B|168-596|168-591;182X|B|3fc-479,,|;302|B|1b3-1ea,1d1-1d1,|;302A|B|1d6-1e5,,|;307A|B|1a9-1c7,,|;307D|B|19a-1a9,,|424-433,,;307P|B|19a-1e6,,|41a-484,,;601|B|154-591|186-5a0;606A|B|172-226,172-226,|186-23a,186-23a,;619|B|177-5a0|177-5a0;619P|B|1cf-1d6,1cf-1d6,|;619X|B|1b8-1e6,,|3ed-456,,;621|B|1ae-203,1e5-203,|43d-45b,,;641|B|19f-4ba,19f-447,|19f-4ba,19f-5a0,;671|B|186-4bf,186-4bf,1c2-4a1|181-4bf,181-4bf,1c2-4a1;671X|B|1c7-1d6,,|;678|B|177-1c7,,|415-474,,;680|B|172-59b|172-59b;680B|B|1c7-1db,1c7-1c7,|;680P|B|1ae-1cc,,|;680X|B|1a9-1e5,,|433-479,,;681|B|168-596,168-596,17c-596|168-578;681P|B|1a4-1e0,,|429-447,,;690P|B|1bd-1ef,1bd-1ef,|;690S|B|1c2-21c,,|424-456,,;904|B|198-528,198-528,1b3-528|17a-4ec,17a-4ec,1b3-4ec;905|B|15e-5a0,15e-5a0,168-5a0|168-5a0;905A|B|42e-474,,|;905P|B|1d6-1e6,,|;914|B|181-54c|186-569;914P|B|203-203,,|;914X|B|1ca-1e5,,|;948|B|1fe-438,1f4-474,1fe-474|2d0-5a0;948A|B|190-1f4,190-1ea,|;948B|B|1e4-1ef,,|;948E|B|1b3-1d1,,|42e-45b,,;948P|B|1c2-1ea,1d2-1e2,|;948X|B|1c2-1ea,1d6-1e5,|;980A|B|1b7-1db,,|;985A|B|1b8-1f4,,|;985B|B|1b8-1f4,,|;N118|B|a-163|a-163;N121|B|2d-12c|2d-12c;N122|B|a-159|a-159;N170|B|0-159|0-14a;N171|B|17-161|19-163;N182|B|a-15e|0-154;N619|B|f-163|f-163;N680|B|5-15e|5-15e;N691|B|0-159|0-159;A30|K|140-58c|168-5a0;A31|K|140-5a0|14a-5a0;A32|K|145-57d|177-591;A33X|K|12c-591|159-5a0;A36|K|136-582|13b-5a0;A37|K|12c-546|21c-5a0;A38|K|14f-54b|221-59b;A41|K|145-582|14f-5a0;A41P|K|140-555|1a9-5a0;A42|K|14f-50f|258-5a0;A43|K|136-564|186-5a0;A46|K|14a-582|14f-5a0;A47X|K|12c-52d|25d-5a0;E31|K|14f-5a0|14a-5a0;E32|K|13b-5a0|14a-5a0;E32A|K|154-5a0|154-5a0;E33|K|140-5a0|14a-5a0;E33P|K|13b-438|366-5a0;E36|K|131-582|140-5a0;E36A|K|140-58c|140-55a;E36C|K|168-168,,|4ba-4ba,,;E36P|K|136-172,136-172,|424-442,424-442,;E36S|K|14a-208,14a-208,|3fc-474,3fc-474,;E37|K|136-58c|14a-5a0;E41|K|13b-5a0|14a-5a0;E42|K|14a-5a0|14a-5a0;E42C|K|16d-181,,|43e-4b6,,;E42P|K|195-357,195-357,|384-528,384-528,;E43|K|168-1a4,,|41a-456,,;N30|K|cd-104|14-46;N31|K|19-12c|1e-12c;N42|K|e6-122|14-14;N42A|K|f0-f0|14-14;N64|K|32-50|;NA30|K|f5-118|2d-5f;NA31|K|19-41|f0-127;NA32|K|14-6e|fa-11d;NA33|K|11-87|cd-11d;NA36|K|e1-127|a-96;NA37|K|cd-118|14-91;NA40|K|c8-118|f-5f;NA41|K|fa-113|19-4b;NA43|K|be-11d|f-a0;NA47|K|e1-12c|19-73;NA52|K|e1-10e|2d-5a;R42|K|,,22b-22b|,528-528,528-528;S64|K|224-5a0,224-5a0,1ef-5a0|;S64X|K|12c-474|;S1|B|14a-5a0|";
+var serviceHoursMap = null;
+function serviceHoursFor(co, route, bound){
+  if (!serviceHoursMap){
+    serviceHoursMap = {};
+    SERVICE_HOURS_DATA.split(";").forEach(function(entry){
+      var parts = entry.split("|");
+      if (parts.length === 4) serviceHoursMap[parts[0] + "|" + parts[1]] = [parts[2], parts[3]];
+    });
+  }
+  var flags = co === "KMB" ? ["K","B"] : ["C","B"];
+  var dirs = null;
+  for (var i = 0; i < flags.length && !dirs; i++)
+    dirs = serviceHoursMap[route + "|" + flags[i]] || null;
+  if (!dirs) return null;
+  var raw = dirs[bound === "I" ? 1 : 0];
+  if (!raw) return null;
+  var groups = raw.split(",");
+  if (groups.length === 1) groups = [groups[0], groups[0], groups[0]];
+  return groups.map(function(g){
+    if (!g) return null;
+    var ab = g.split("-");
+    return [parseInt(ab[0], 16), parseInt(ab[1], 16)];
+  });
+}
+function formatServiceTime(mins){
+  var next = mins >= 1440;
+  var m = next ? mins - 1440 : mins;
+  var hh = Math.floor(m / 60), mm = m % 60;
+  return (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm + (next ? t("nextDay") : "");
+}
+function operatorTimetableURL(co, route){
+  /* 連結格式來自運輸署 GTFS routes.txt 嘅 route_url 欄位 */
+  if (co === "KMB")
+    return "https://search.kmb.hk/KMBWebSite/?action=routesearch&route=" +
+      encodeURIComponent(route) + "&lang=" + (isEN() ? "en" : "tc");
+  return "https://mobile.citybus.com.hk/nwp3/?f=1&ds=" +
+    encodeURIComponent(route) + "&dsmode=1&l=" + (isEN() ? "1" : "0");
+}
+function serviceHoursHTML(co, route, bound, origName){
+  var head = '<div class="service-head"><span class="service-title">' + esc(t("serviceHours")) + "</span>" +
+    (origName ? '<span class="service-from">' + esc(t("fromOrig", {orig:origName})) + "</span>" : "") + "</div>";
+  var days = (bound === "O" || bound === "I") ? serviceHoursFor(co, route, bound) : null;
+  if (!days){
+    return '<section class="card service-card">' + head +
+      '<div class="service-note" style="margin-top:6px">' + esc(t("serviceNoData")) + "</div>" +
+      '<div style="margin-top:8px"><a href="' + esc(operatorTimetableURL(co, route)) +
+      '" target="_blank" rel="noopener">' +
+      esc(t("operatorTimetable", {co:coShortName(co)})) + "</a></div></section>";
+  }
+  function row(label, v){
+    var times = !v ? esc(t("noServiceDay"))
+      : v[0] === v[1] ? esc(t("singleDeparture", {time:formatServiceTime(v[0])}))
+      : esc(t("firstLast", {first:formatServiceTime(v[0]), last:formatServiceTime(v[1])}));
+    return '<div class="service-row"><span class="service-days">' + esc(label) +
+      '</span><span class="service-times">' + times + "</span></div>";
+  }
+  function same(a, b){ return JSON.stringify(a) === JSON.stringify(b); }
+  var rows;
+  if (same(days[0], days[1]) && same(days[1], days[2]))
+    rows = row(t("daily"), days[0]);
+  else if (same(days[0], days[1]))
+    rows = row(t("monSat"), days[0]) + row(t("sunPh"), days[2]);
+  else if (same(days[1], days[2]))
+    rows = row(t("monFri"), days[0]) + row(t("satSunPh"), days[1]);
+  else
+    rows = row(t("monFri"), days[0]) + row(t("saturday"), days[1]) + row(t("sunPh"), days[2]);
+  return '<section class="card service-card">' + head +
+    '<div class="service-rows">' + rows + "</div>" +
+    '<div class="service-note">' + esc(t("serviceSource")) + "</div></section>";
+}
+function mtrServiceHoursHTML(){
+  var url = isEN()
+    ? "https://www.mtr.com.hk/en/customer/services/train_service_index.html"
+    : "https://www.mtr.com.hk/ch/customer/services/train_service_index.html";
+  return '<section class="card service-card"><div class="service-head">' +
+    '<span class="service-title">' + esc(t("serviceHours")) + "</span></div>" +
+    '<div class="service-note" style="margin-top:6px">' + esc(t("mtrServiceNoData")) + "</div>" +
+    '<div style="margin-top:8px"><a href="' + url + '" target="_blank" rel="noopener">' +
+    esc(t("mtrServicePage")) + "</a></div></section>";
+}
+
 /* ============ 巴士頁 ============ */
 function renderBusHome(){
   var quick = ["1A","968","A21","101","118","6","E31","680"];
@@ -2014,6 +2341,9 @@ function renderBusDetail(){
       }).join("") + "</div>";
     }
   }
+  if (meta && meta.bounds[d.bound])
+    html += serviceHoursHTML(d.co, d.route, d.st === "1" ? d.bound : "",
+      boundOrig(meta.bounds[d.bound]));
   if (d.loading) return html + routeMapHTML(d);
   if (d.errorKey) return html + '<div class="card empty"><div class="big">' +
     esc(t(d.errorKey) + (d.errorKey === "noStopsThisDir" ? "" : liveFetchHint())) + "</div>" +
@@ -2099,7 +2429,8 @@ function renderMtrDetail(){
     '<div class="route-no" style="margin-top:5px">' + esc(stationLabel(m.sta)) + "</div>" +
     '<div class="term">' + esc(stationAltLabel(m.sta)) + "</div></div>" +
     '<button class="star-btn' + (isFav(fav) ? " on" : "") + '" data-fav-mtr="1" aria-label="' +
-    esc(t(isFav(fav) ? "unfavAria" : "favAria", {name:stationLabel(m.sta)})) + '">' + STAR_SVG + "</button></div>";
+    esc(t(isFav(fav) ? "unfavAria" : "favAria", {name:stationLabel(m.sta)})) + '">' + STAR_SVG + "</button></div>" +
+    mtrServiceHoursHTML();
   var cur = etaStore[mtrEtaKey(m.line, m.sta)];
   if (!cur || (!cur.data && !cur.error)){
     var status = cur ? mtrStatusHTML(cur) : "";
@@ -2254,6 +2585,9 @@ function bindViewEvents(){
   $all("[data-goto]").forEach(function(el){
     el.onclick = function(){ goTab(el.getAttribute("data-goto")); };
   });
+  $all("[data-edit-fav]").forEach(function(el){
+    el.onclick = function(){ openFavEditor(el.getAttribute("data-edit-fav"), false); };
+  });
   $all("[data-unfav]").forEach(function(el){
     el.onclick = function(){
       var k = el.getAttribute("data-unfav");
@@ -2328,9 +2662,10 @@ function bindViewEvents(){
       if (!stop) return;
       var name = stopNames[d.co + ":" + stop.stop];
       var lastSeq = (d.stops || []).reduce(function(m, s){ return Math.max(m, Number(s.seq) || 0); }, 0);
-      toggleFav({type:"bus", co:d.co, route:d.route, bound:d.bound, st:d.st,
+      var newFav = {type:"bus", co:d.co, route:d.route, bound:d.bound, st:d.st,
                  stopId:stop.stop, seq:seq, lastSeq:lastSeq, stopName:name ? name.tc : "車站",
-                 stopNameEn:name ? name.en : "", dest:d.dest, destEn:d.destEn});
+                 stopNameEn:name ? name.en : "", dest:d.dest, destEn:d.destEn};
+      if (toggleFav(newFav)) openFavEditor(favKey(newFav), true);
     };
   });
   $all("[data-line]").forEach(function(el){
@@ -2345,7 +2680,8 @@ function bindViewEvents(){
   });
   $all("[data-fav-mtr]").forEach(function(el){
     el.onclick = function(){
-      toggleFav({type:"mtr", line:state.mtrDetail.line, sta:state.mtrDetail.sta});
+      var newFav = {type:"mtr", line:state.mtrDetail.line, sta:state.mtrDetail.sta};
+      if (toggleFav(newFav)) openFavEditor(favKey(newFav), true);
     };
   });
   $all("[data-retry-routes]").forEach(function(el){
@@ -2388,6 +2724,16 @@ $all("[data-lang]").forEach(function(btn){
 });
 $all("[data-theme-choice]").forEach(function(btn){
   btn.addEventListener("click", function(){ setTheme(btn.getAttribute("data-theme-choice")); });
+});
+function setFontSize(size){
+  if (["standard","large","extra"].indexOf(size) < 0) return;
+  FONT_SIZE = size;
+  store.set("fontSize", FONT_SIZE);
+  applyChrome();
+  if ($("#routeMap")) updateRouteMap();
+}
+$all("[data-font-choice]").forEach(function(btn){
+  btn.addEventListener("click", function(){ setFontSize(btn.getAttribute("data-font-choice")); });
 });
 var searchDebounce = null;
 $("#searchInput").addEventListener("input", function(e){
