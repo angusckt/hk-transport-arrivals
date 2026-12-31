@@ -1,0 +1,1946 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>香港交通到站</title>
+<meta name="description" content="九巴、龍運、城巴同港鐵即時到站時間，數據來自 data.gov.hk 開放數據。" />
+<script>
+/* 開頁前先套用已儲存嘅語言／主題，避免閃一閃先轉 */
+try{
+  var _th = JSON.parse(localStorage.getItem("hketa.theme") || '"system"');
+  if (["light","dark","system"].indexOf(_th) < 0) _th = "system";
+  document.documentElement.dataset.theme = _th;
+  var _lg = JSON.parse(localStorage.getItem("hketa.lang") || '"tc"');
+  document.documentElement.lang = _lg === "en" ? "en" : "zh-Hant-HK";
+}catch(e){ document.documentElement.dataset.theme = "system"; }
+</script>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#eef2f5; --card:#ffffff; --ink:#13222e; --muted:#52687c; --line:#d3dfe8;
+  --blue:#0b5fa5; --blue-dark:#084a82; --blue-soft:#e3eef7; --on-blue:#ffffff;
+  --kmb:#d71920; --ctb:#f2b705; --ctb-ink:#4a3800; --ok:#0e7c4a; --warn:#a51f18; --warn-soft:#fdecea;
+  --selected:#7c2dbe; --selected-soft:#f1e6fb; --star:#b97e00;
+  --shadow:0 1px 3px rgba(16,42,67,.08),0 4px 14px rgba(16,42,67,.06);
+  --radius:14px;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0c141b;--card:#16222c;--ink:#eaf2f8;--muted:#a7bccb;--line:#2a3f52;
+  --blue:#5cabdf;--blue-dark:#93c9ee;--blue-soft:#17334a;--on-blue:#05263e;
+  --ok:#4cc38a;--warn:#ffb4a8;--warn-soft:#4a211c;
+  --selected:#c084fc;--selected-soft:#35204d;--star:#f5b301;
+  --shadow:0 1px 3px rgba(0,0,0,.45),0 4px 14px rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme:dark){
+  :root[data-theme="system"]{
+    color-scheme:dark;
+    --bg:#0c141b;--card:#16222c;--ink:#eaf2f8;--muted:#a7bccb;--line:#2a3f52;
+    --blue:#5cabdf;--blue-dark:#93c9ee;--blue-soft:#17334a;--on-blue:#05263e;
+    --ok:#4cc38a;--warn:#ffb4a8;--warn-soft:#4a211c;
+    --selected:#c084fc;--selected-soft:#35204d;--star:#f5b301;
+    --shadow:0 1px 3px rgba(0,0,0,.45),0 4px 14px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="system"]{color-scheme:light dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"PingFang HK","PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:16px;line-height:1.45;}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:2.25rem}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:880px;margin:0 auto;padding:0 14px}
+
+/* header */
+header{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.head-row{display:flex;align-items:center;gap:10px;padding:10px 0 8px}
+.clock{font-size:1.35rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em;line-height:1.1}
+.clock small{display:block;font-size:.72rem;font-weight:500;color:var(--muted);letter-spacing:.08em}
+.updated{margin-left:auto;text-align:right;font-size:.78rem;color:var(--muted);line-height:1.35}
+.updated b{color:var(--ink);font-variant-numeric:tabular-nums}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;
+  background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);flex:none}
+.icon-btn svg{width:20px;height:20px}
+.icon-btn.spinning svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.icon-btn.spinning svg{animation:none}}
+.pref-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 0 9px}
+.pref-group{display:inline-flex;align-items:center;gap:2px;background:var(--blue-soft);border:1px solid var(--line);
+  border-radius:999px;padding:3px}
+.pref-group button{border-radius:999px;padding:5px 12px;min-height:34px;font-weight:700;font-size:.86rem;color:var(--muted);line-height:1.2}
+.pref-group button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.pref-spacer{flex:1}
+.search-row{padding:2px 0 12px}
+.search-box{display:flex;align-items:center;gap:8px;background:var(--card);border:1.5px solid var(--line);
+  border-radius:999px;padding:0 8px 0 16px;box-shadow:var(--shadow)}
+.search-box:focus-within{border-color:var(--blue)}
+.search-box svg{width:20px;height:20px;color:var(--muted);flex:none}
+.search-box input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font-size:1.05rem;padding:13px 0;min-height:2.75rem}
+.search-box input:focus{outline:none}
+.search-box input::placeholder{color:var(--muted);opacity:1}
+.clear-btn{width:38px;height:38px;border-radius:50%;display:none;align-items:center;justify-content:center;color:var(--muted);flex:none}
+.clear-btn.show{display:inline-flex}
+.clear-btn svg{width:18px;height:18px}
+
+main{padding:16px 0 calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+h1.view-title{font-size:1.3rem;margin:2px 0 4px}
+.view-sub{color:var(--muted);font-size:.9rem;margin:0 0 14px}
+.banner{display:none;background:var(--warn-soft);color:var(--warn);font-weight:600;border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);
+  border-radius:10px;padding:9px 12px;font-size:.88rem;margin-bottom:12px}
+.banner.show{display:block}
+.note{background:var(--blue-soft);color:var(--blue-dark);border:1px solid var(--line);
+  border-radius:10px;padding:9px 12px;font-size:.88rem;font-weight:600;margin-bottom:12px;line-height:1.55}
+.note button{font-weight:700;text-decoration:underline;color:inherit;padding:4px 6px;min-height:36px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.empty{padding:34px 22px;text-align:center}
+.empty .big{font-size:1.12rem;font-weight:700;margin-bottom:6px}
+.empty p{color:var(--muted);margin:0 auto 16px;max-width:26em}
+.btn{display:inline-flex;align-items:center;gap:7px;background:var(--blue);color:var(--on-blue);font-weight:600;
+  padding:10px 18px;border-radius:999px;min-height:44px}
+.btn.secondary{background:var(--blue-soft);color:var(--blue-dark)}
+.btn svg{width:18px;height:18px}
+.btn-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+
+/* badges */
+.badge{display:inline-flex;align-items:center;gap:5px;font-weight:700;border-radius:7px;padding:2px 8px;
+  font-size:.78rem;line-height:1.5;white-space:nowrap}
+.badge.kmb{background:var(--kmb);color:#fff}
+.badge.ctb{background:var(--ctb);color:var(--ctb-ink)}
+.badge.mtr{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.route-no{font-size:1.45rem;font-weight:800;letter-spacing:.01em;font-variant-numeric:tabular-nums;line-height:1.1}
+
+/* favourites */
+.fav-grid{display:grid;gap:12px}
+@media(min-width:760px){.fav-grid{grid-template-columns:1fr 1fr}}
+.fav-card{padding:14px 16px;position:relative;overflow:hidden}
+.fav-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--accent,var(--blue))}
+.fav-head{display:flex;align-items:flex-start;gap:10px}
+.fav-title{font-weight:700;font-size:1.05rem;line-height:1.3}
+.fav-sub{color:var(--muted);font-size:.86rem}
+.star-btn{margin-left:auto;width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--muted)}
+.star-btn svg{width:21px;height:21px}
+.star-btn.on{color:var(--star)}
+.star-btn.on svg path{fill:currentColor}
+.eta-panel{margin-top:10px;min-height:52px}
+.eta-main{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.eta-first{display:flex;align-items:baseline;gap:5px}
+.eta-min{font-size:2.5rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--blue-dark)}
+.eta-min.soon{color:var(--ok);font-size:1.7rem}
+.eta-unit{color:var(--muted);font-weight:600}
+.eta-clock{color:var(--muted);font-variant-numeric:tabular-nums;font-size:.92rem}
+.eta-next{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.eta-pill{background:var(--blue-soft);border-radius:999px;padding:4px 12px;font-size:.9rem;font-variant-numeric:tabular-nums}
+.eta-pill b{font-size:1.02rem}
+.rmk{font-size:.78rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+.no-service{color:var(--muted);font-weight:600;padding:8px 0}
+.loading{color:var(--muted);padding:10px 0;display:flex;align-items:center;gap:9px}
+.loading::before{content:"";width:16px;height:16px;border-radius:50%;border:2.5px solid var(--line);
+  border-top-color:var(--blue);animation:spin .8s linear infinite;flex:none}
+@media (prefers-reduced-motion:reduce){.loading::before{animation:none}}
+.panel-error{color:var(--warn);font-size:.92rem;padding:6px 0}
+.panel-error button{color:var(--blue);font-weight:700;text-decoration:underline;padding:4px 6px;min-height:36px}
+.dir-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px dashed var(--line)}
+.dir-row:first-child{border-top:0}
+.dir-name{font-weight:600;min-width:0}
+.dir-name small{display:block;color:var(--muted);font-weight:500;font-size:.78rem}
+.dir-etas{margin-left:auto;display:flex;align-items:baseline;gap:10px;font-variant-numeric:tabular-nums;flex:none}
+.dir-etas .first{font-size:1.65rem;font-weight:800;color:var(--blue-dark);line-height:1}
+.dir-etas .first.soon{color:var(--ok);font-size:1.15rem}
+.dir-etas .rest{color:var(--muted);font-weight:600}
+.delay-tag{background:#b3261e;color:#fff;font-size:.75rem;font-weight:700;border-radius:6px;padding:2px 7px}
+
+/* search results / lists */
+.result-list{display:grid;gap:10px}
+.result{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:13px 16px}
+.result .grow{min-width:0;flex:1}
+.result .term{color:var(--muted);font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.result .chev{color:var(--muted);flex:none}
+.section-label{font-size:.85rem;font-weight:700;color:var(--muted);letter-spacing:.06em;margin:20px 0 10px}
+.section-label:first-child{margin-top:2px}
+.chip-row{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 15px;font-weight:600;
+  box-shadow:var(--shadow);min-height:40px;display:inline-flex;align-items:center;gap:6px}
+.chip .x{color:var(--muted);font-size:.85rem}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:.88rem;margin-top:14px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+
+/* detail */
+.back-btn{display:inline-flex;align-items:center;gap:5px;color:var(--blue);font-weight:700;padding:8px 10px 8px 2px;min-height:40px}
+.back-btn svg{width:18px;height:18px}
+.detail-head{display:flex;align-items:center;gap:12px;padding:16px;margin-bottom:12px;position:relative;overflow:hidden}
+.detail-head::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--accent,var(--blue))}
+.detail-head .route-no{font-size:2rem}
+.detail-head .term{color:var(--muted);font-size:.95rem}
+.seg{display:flex;background:var(--blue-soft);border-radius:12px;padding:4px;gap:4px;margin-bottom:12px}
+.seg button{flex:1;border-radius:9px;padding:10px 8px;font-weight:600;color:var(--muted);min-height:46px;line-height:1.3}
+.seg button small{display:block;font-size:.75rem;font-weight:500}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.stype-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;font-size:.9rem;color:var(--muted)}
+.stype-row .chip.on{background:var(--blue);color:var(--on-blue);border-color:var(--blue)}
+.stop-list{overflow:hidden}
+.stop-row{border-top:1px solid var(--line)}
+.stop-row:first-child{border-top:0}
+.stop-btn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 16px;min-height:56px}
+.stop-seq{width:30px;height:30px;border-radius:50%;background:var(--blue-soft);color:var(--blue-dark);
+  font-weight:700;font-size:.85rem;display:inline-flex;align-items:center;justify-content:center;flex:none;font-variant-numeric:tabular-nums}
+.stop-name{font-weight:600;flex:1;min-width:0}
+.stop-name small{display:block;color:var(--muted);font-weight:500;font-size:.8rem}
+.stop-row .chev{color:var(--muted);transition:transform .18s}
+.stop-row.open .chev{transform:rotate(90deg)}
+.stop-eta{display:none;padding:2px 16px 16px 58px}
+.stop-row.open .stop-eta{display:block}
+.stop-eta .eta-panel{margin-top:2px}
+.fav-toggle{display:inline-flex;align-items:center;gap:7px;margin-top:12px;border:1.5px solid var(--line);
+  border-radius:999px;padding:8px 16px;font-weight:600;min-height:42px;background:var(--card)}
+.fav-toggle svg{width:18px;height:18px}
+.fav-toggle.on{color:var(--star);border-color:var(--star)}
+.fav-toggle.on svg path{fill:currentColor}
+.stop-row.map-selected{background:var(--selected-soft);box-shadow:inset 4px 0 0 var(--selected)}
+.stop-row.map-selected .stop-seq{background:var(--selected);color:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--selected) 30%,transparent)}
+.stop-row.map-selected .stop-name{color:var(--ink)}
+
+/* 路線小地圖（OpenStreetMap 圖磚） */
+.route-map-card{margin-bottom:12px;overflow:hidden}
+.route-map-head{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px}
+.route-map-title{font-weight:700}
+.route-map-sub{color:var(--muted);font-size:.82rem;flex:1;min-width:0}
+.map-toggle{border:1.5px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:600;min-height:38px;background:var(--card);flex:none}
+.route-map{position:relative;height:280px;background:#e6edf0;overflow:hidden;touch-action:none;cursor:grab;
+  user-select:none;-webkit-user-select:none;border-top:1px solid var(--line)}
+.route-map:active{cursor:grabbing}
+.route-map-card.collapsed .route-map,.route-map-card.collapsed .route-map-note{display:none}
+.map-tiles,.map-line,.map-markers{position:absolute;inset:0}
+.map-tiles img{position:absolute;width:256px;height:256px;max-width:none;-webkit-user-drag:none}
+:root[data-theme="dark"] .map-tiles img{filter:brightness(.88) saturate(.85)}
+@media (prefers-color-scheme:dark){:root[data-theme="system"] .map-tiles img{filter:brightness(.88) saturate(.85)}}
+.map-line{width:100%;height:100%;pointer-events:none}
+.map-marker{position:absolute;width:44px;height:44px;min-height:44px;padding:0;transform:translate(-50%,-50%);
+  display:flex;align-items:center;justify-content:center;background:none}
+.map-marker .dot{width:23px;height:23px;border-radius:50%;background:var(--blue);color:#fff;border:2px solid #fff;
+  box-shadow:0 1px 4px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;
+  font-size:.68rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.route-map.zoom-low .map-marker .dot{width:17px;height:17px;font-size:.58rem;border-width:1.5px}
+.map-marker.start,.map-marker.end{z-index:3}
+.map-marker.start .dot{background:#0e7c4a;width:27px;height:27px;font-size:.8rem}
+.map-marker.end .dot{background:#b3261e;width:27px;height:27px;font-size:.8rem}
+.map-marker.selected{z-index:6}
+.map-marker.selected .dot{background:#7c2dbe;width:34px;height:34px;font-size:.86rem;border-width:3px;
+  box-shadow:0 0 0 4px rgba(124,45,190,.45),0 0 0 8px rgba(124,45,190,.22),0 2px 7px rgba(0,0,0,.55)}
+.map-marker.selected::after{content:"";position:absolute;left:50%;top:50%;width:34px;height:34px;border-radius:50%;
+  border:3px solid rgba(124,45,190,.75);transform:translate(-50%,-50%);pointer-events:none;animation:markerPulse 1.6s ease-out infinite}
+@keyframes markerPulse{0%{opacity:.9;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.85)}}
+@media (prefers-reduced-motion:reduce){.map-marker.selected::after{animation:none;opacity:.55}}
+.map-controls{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:6px;z-index:6}
+.map-controls button{width:42px;height:42px;min-height:42px;border-radius:10px;background:rgba(255,255,255,.95);color:#13222e;
+  border:1px solid #c4d0d8;box-shadow:0 1px 4px rgba(0,0,0,.25);font-size:1.25rem;font-weight:700;line-height:1;
+  display:flex;align-items:center;justify-content:center}
+.map-controls button.map-fit{font-size:.78rem}
+.map-info{position:absolute;top:10px;left:10px;z-index:6;max-width:calc(100% - 130px);background:rgba(19,34,46,.92);color:#fff;
+  border-radius:10px;padding:7px 11px;font-size:.88rem;font-weight:600;line-height:1.35;pointer-events:none}
+.map-info small{display:block;font-weight:500;opacity:.82;font-size:.76rem}
+.map-status{position:absolute;left:10px;bottom:10px;z-index:6;max-width:calc(100% - 190px);background:rgba(255,255,255,.93);color:#33475a;
+  border:1px solid #c4d0d8;border-radius:9px;padding:5px 9px;font-size:.76rem;line-height:1.4}
+.map-status:empty{display:none}
+.map-status.warn{background:#fdf0ec;color:#8c2b1d;border-color:#e5b8ac;font-weight:600}
+.map-attrib{position:absolute;right:0;bottom:0;z-index:6;background:rgba(255,255,255,.85);padding:2px 7px;
+  font-size:.7rem;line-height:1.5;border-top-left-radius:7px}
+.map-attrib a{color:#245a86;text-decoration:none}
+.map-attrib a:hover{text-decoration:underline}
+.route-map-note{padding:9px 16px 12px;color:var(--muted);font-size:.82rem;line-height:1.55}
+.route-map-note .lg{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:50%;
+  color:#fff;font-size:.68rem;font-weight:800;vertical-align:-4px;margin:0 2px}
+.route-map-note .lg.start{background:#0e7c4a} .route-map-note .lg.end{background:#b3261e}
+.route-map-note .lg.selected{background:#7c2dbe;box-shadow:0 0 0 3px rgba(124,45,190,.35);width:21px;height:21px}
+.route-map-note .lg.normal{background:var(--blue)}
+.route-map-loading{height:280px;display:flex;align-items:center;justify-content:center;border-top:1px solid var(--line)}
+@media(max-width:480px){.route-map{height:264px}.map-status{max-width:calc(100% - 20px);bottom:26px}}
+
+/* MTR */
+.line-grid{display:grid;gap:10px}
+@media(min-width:760px){.line-grid{grid-template-columns:1fr 1fr}}
+.line-card{display:flex;align-items:center;gap:13px;width:100%;text-align:left;padding:15px 16px;position:relative;overflow:hidden}
+.line-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--accent)}
+.line-name{font-size:1.12rem;font-weight:800;color:color-mix(in srgb,var(--accent,var(--blue)) 68%,var(--ink))}
+.line-term{color:var(--muted);font-size:.88rem}
+.line-card .chev{margin-left:auto;color:var(--muted)}
+.station-list{overflow:hidden}
+.station-btn{display:flex;align-items:center;gap:13px;width:100%;text-align:left;padding:12px 16px;min-height:54px;border-top:1px solid var(--line)}
+.station-btn:first-child{border-top:0}
+.station-dot{width:15px;height:15px;border-radius:50%;border:3.5px solid var(--accent,var(--blue));background:var(--card);flex:none;position:relative;z-index:1}
+.station-name{font-weight:600;flex:1}
+.station-name small{color:var(--muted);font-weight:500;margin-left:7px;font-size:.82rem}
+.interchange{display:inline-flex;gap:4px}
+.interchange i{width:11px;height:11px;border-radius:50%;display:inline-block}
+.dir-card{padding:14px 16px;margin-bottom:12px}
+.dir-card h2{font-size:1.05rem;margin:0 0 4px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.train-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px dashed var(--line)}
+.train-row:first-of-type{border-top:0}
+.train-dest{font-weight:600;flex:1;min-width:0}
+.train-dest small{display:block;color:var(--muted);font-weight:500;font-size:.8rem}
+.plat{background:var(--blue-soft);color:var(--blue-dark);font-weight:700;border-radius:8px;padding:3px 9px;font-size:.85rem;white-space:nowrap}
+.train-min{text-align:right;min-width:74px}
+.train-min .n{font-size:1.9rem;font-weight:800;line-height:1;color:var(--blue-dark);font-variant-numeric:tabular-nums}
+.train-min .n.soon{color:var(--ok);font-size:1.25rem}
+.train-min .u{color:var(--muted);font-size:.8rem;font-weight:600}
+.train-min .t{display:block;color:var(--muted);font-size:.82rem;font-variant-numeric:tabular-nums}
+
+/* bottom nav */
+nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:40;background:color-mix(in srgb,var(--card) 94%,transparent);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+nav.bottom .wrap{display:flex;padding:0 14px}
+nav.bottom button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 8px;
+  color:var(--muted);font-weight:600;font-size:.85rem;min-height:58px}
+nav.bottom button svg{width:23px;height:23px}
+nav.bottom button.on{color:var(--blue)}
+nav.bottom button.on svg path.fillable{fill:currentColor}
+footer{color:var(--muted);font-size:.8rem;text-align:center;padding:22px 0 6px;line-height:1.7}
+footer a{color:var(--blue)}
+.toast{position:fixed;left:50%;transform:translate(-50%,16px);bottom:calc(92px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;font-size:.92rem;
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="head-row">
+      <div class="clock"><small id="clockLabel">香港時間</small><span id="hkClock">--:--</span></div>
+      <div class="updated"><span id="updatedLabel">最後更新</span><br><b id="lastUpdated">—</b></div>
+      <button class="icon-btn" id="refreshBtn" aria-label="立即更新到站時間" title="立即更新">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+    </div>
+    <div class="pref-row">
+      <div class="pref-group" id="langGroup" role="group" aria-label="語言 / Language">
+        <button type="button" data-lang="tc" aria-pressed="true">繁</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <div class="pref-spacer"></div>
+      <div class="pref-group" id="themeGroup" role="group" aria-label="深淺色">
+        <button type="button" data-theme-choice="light" aria-pressed="false">淺色</button>
+        <button type="button" data-theme-choice="dark" aria-pressed="false">深色</button>
+        <button type="button" data-theme-choice="system" aria-pressed="true">系統</button>
+      </div>
+    </div>
+    <div class="search-row">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+        <input id="searchInput" type="search" inputmode="search" autocomplete="off" enterkeyhint="search"
+          placeholder="搜尋巴士路線或港鐵站，例如 1A、968、中環" aria-label="搜尋巴士路線或港鐵站" />
+        <button class="clear-btn" id="clearSearch" aria-label="清除搜尋">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="banner" id="banner" role="status"></div>
+  <div id="view"></div>
+  <footer>
+    <span id="footerDataLabel">即時數據：</span><a id="footerKmb" href="https://data.gov.hk/en-data/dataset/hk-td-tis_21-etakmb" target="_blank" rel="noopener">九巴／龍運</a> ·
+    <a id="footerCtb" href="https://data.gov.hk/en-data/dataset/ctb-eta-transport-realtime-eta" target="_blank" rel="noopener">城巴</a> ·
+    <a id="footerMtr" href="https://data.gov.hk/en-data/dataset/mtr-data2-nexttrain-data" target="_blank" rel="noopener">港鐵</a>
+    <span id="footerSourceNote">（data.gov.hk 開放數據）</span><br><span id="footerDisclaimer">到站時間為營運商預測，實際以現場為準。</span>
+    <span id="indexNote"></span>
+  </footer>
+</main>
+
+<nav class="bottom" id="bottomNav" aria-label="主要分頁">
+  <div class="wrap">
+    <button id="tab-fav" data-tab="fav">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path class="fillable" d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></svg>
+      <span id="tabLabel-fav">收藏</span></button>
+    <button id="tab-bus" data-tab="bus">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="14" rx="2.5"/><path d="M4 11h16M8 21l1.2-4M16 21l-1.2-4"/><circle cx="8.2" cy="14.2" r=".6" fill="currentColor"/><circle cx="15.8" cy="14.2" r=".6" fill="currentColor"/></svg>
+      <span id="tabLabel-bus">巴士</span></button>
+    <button id="tab-mtr" data-tab="mtr">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10.5h14M9 20l-1.8 1.6M15 20l1.8 1.6"/><circle cx="9" cy="13.4" r=".6" fill="currentColor"/><circle cx="15" cy="13.4" r=".6" fill="currentColor"/></svg>
+      <span id="tabLabel-mtr">港鐵</span></button>
+  </div>
+</nav>
+<div class="toast" id="toast" role="status"></div>
+<script>
+"use strict";
+/* ============ 港鐵路線／車站對照表（代號、繁中、英文） ============ */
+var MTR_LINES = [
+ {code:"AEL",nameEn:"Airport Express",name:"機場快綫",color:"#00888a",stations:[["HOK","香港","Hong Kong"],["KOW","九龍","Kowloon"],["TSY","青衣","Tsing Yi"],["AIR","機場","Airport"],["AWE","博覽館","AsiaWorld-Expo"]]},
+ {code:"TCL",nameEn:"Tung Chung Line",name:"東涌綫",color:"#f7943e",stations:[["HOK","香港","Hong Kong"],["KOW","九龍","Kowloon"],["OLY","奧運","Olympic"],["NAC","南昌","Nam Cheong"],["LAK","荔景","Lai King"],["TSY","青衣","Tsing Yi"],["SUN","欣澳","Sunny Bay"],["TUC","東涌","Tung Chung"]]},
+ {code:"TML",nameEn:"Tuen Ma Line",name:"屯馬綫",color:"#9a3b26",stations:[["TUM","屯門","Tuen Mun"],["SIH","兆康","Siu Hong"],["TIS","天水圍","Tin Shui Wai"],["LOP","朗屏","Long Ping"],["YUL","元朗","Yuen Long"],["KSR","錦上路","Kam Sheung Road"],["TWW","荃灣西","Tsuen Wan West"],["MEF","美孚","Mei Foo"],["NAC","南昌","Nam Cheong"],["AUS","柯士甸","Austin"],["ETS","尖東","East Tsim Sha Tsui"],["HUH","紅磡","Hung Hom"],["HOM","何文田","Ho Man Tin"],["TKW","土瓜灣","To Kwa Wan"],["SUW","宋皇臺","Sung Wong Toi"],["KAT","啟德","Kai Tak"],["DIH","鑽石山","Diamond Hill"],["HIK","顯徑","Hin Keng"],["TAW","大圍","Tai Wai"],["CKT","車公廟","Che Kung Temple"],["STW","沙田圍","Sha Tin Wai"],["CIO","第一城","City One"],["SHM","石門","Shek Mun"],["TSH","大水坑","Tai Shui Hang"],["HEO","恆安","Heng On"],["MOS","馬鞍山","Ma On Shan"],["WKS","烏溪沙","Wu Kai Sha"]]},
+ {code:"TKL",nameEn:"Tseung Kwan O Line",name:"將軍澳綫",color:"#7d499d",stations:[["NOP","北角","North Point"],["QUB","鰂魚涌","Quarry Bay"],["YAT","油塘","Yau Tong"],["TIK","調景嶺","Tiu Keng Leng"],["TKO","將軍澳","Tseung Kwan O"],["LHP","康城","LOHAS Park"],["HAH","坑口","Hang Hau"],["POA","寶琳","Po Lam"]]},
+ {code:"EAL",nameEn:"East Rail Line",name:"東鐵綫",color:"#53b7e8",stations:[["ADM","金鐘","Admiralty"],["EXC","會展","Exhibition Centre"],["HUH","紅磡","Hung Hom"],["MKK","旺角東","Mong Kok East"],["KOT","九龍塘","Kowloon Tong"],["TAW","大圍","Tai Wai"],["SHT","沙田","Sha Tin"],["FOT","火炭","Fo Tan"],["RAC","馬場","Racecourse"],["UNI","大學","University"],["TAP","大埔墟","Tai Po Market"],["TWO","太和","Tai Wo"],["FAN","粉嶺","Fanling"],["SHS","上水","Sheung Shui"],["LOW","羅湖","Lo Wu"],["LMC","落馬洲","Lok Ma Chau"]]},
+ {code:"SIL",nameEn:"South Island Line",name:"南港島綫",color:"#b5bd00",stations:[["ADM","金鐘","Admiralty"],["OCP","海洋公園","Ocean Park"],["WCH","黃竹坑","Wong Chuk Hang"],["LET","利東","Lei Tung"],["SOH","海怡半島","South Horizons"]]},
+ {code:"TWL",nameEn:"Tsuen Wan Line",name:"荃灣綫",color:"#e2231a",stations:[["CEN","中環","Central"],["ADM","金鐘","Admiralty"],["TST","尖沙咀","Tsim Sha Tsui"],["JOR","佐敦","Jordan"],["YMT","油麻地","Yau Ma Tei"],["MOK","旺角","Mong Kok"],["PRE","太子","Prince Edward"],["SSP","深水埗","Sham Shui Po"],["CSW","長沙灣","Cheung Sha Wan"],["LCK","荔枝角","Lai Chi Kok"],["MEF","美孚","Mei Foo"],["LAK","荔景","Lai King"],["KWF","葵芳","Kwai Fong"],["KWH","葵興","Kwai Hing"],["TWH","大窩口","Tai Wo Hau"],["TSW","荃灣","Tsuen Wan"]]},
+ {code:"ISL",nameEn:"Island Line",name:"港島綫",color:"#007dc5",stations:[["KET","堅尼地城","Kennedy Town"],["HKU","香港大學","HKU"],["SYP","西營盤","Sai Ying Pun"],["SHW","上環","Sheung Wan"],["CEN","中環","Central"],["ADM","金鐘","Admiralty"],["WAC","灣仔","Wan Chai"],["CAB","銅鑼灣","Causeway Bay"],["TIH","天后","Tin Hau"],["FOH","炮台山","Fortress Hill"],["NOP","北角","North Point"],["QUB","鰂魚涌","Quarry Bay"],["TAK","太古","Tai Koo"],["SWH","西灣河","Sai Wan Ho"],["SKW","筲箕灣","Shau Kei Wan"],["HFC","杏花邨","Heng Fa Chuen"],["CHW","柴灣","Chai Wan"]]},
+ {code:"KTL",nameEn:"Kwun Tong Line",name:"觀塘綫",color:"#00a040",stations:[["WHA","黃埔","Whampoa"],["HOM","何文田","Ho Man Tin"],["YMT","油麻地","Yau Ma Tei"],["MOK","旺角","Mong Kok"],["PRE","太子","Prince Edward"],["SKM","石硤尾","Shek Kip Mei"],["KOT","九龍塘","Kowloon Tong"],["LOF","樂富","Lok Fu"],["WTS","黃大仙","Wong Tai Sin"],["DIH","鑽石山","Diamond Hill"],["CHH","彩虹","Choi Hung"],["KOB","九龍灣","Kowloon Bay"],["NTK","牛頭角","Ngau Tau Kok"],["KWT","觀塘","Kwun Tong"],["LAT","藍田","Lam Tin"],["YAT","油塘","Yau Tong"],["TIK","調景嶺","Tiu Keng Leng"]]},
+ {code:"DRL",nameEn:"Disneyland Resort Line",name:"迪士尼綫",color:"#f173ac",stations:[["SUN","欣澳","Sunny Bay"],["DIS","迪士尼","Disneyland Resort"]]}
+];
+var MTR_LINE = {}, MTR_STA = {}, MTR_STA_LINES = {};
+MTR_LINES.forEach(function(L){
+  MTR_LINE[L.code] = L;
+  L.stations.forEach(function(s){
+    MTR_STA[s[0]] = {code:s[0], tc:s[1], en:s[2]};
+    (MTR_STA_LINES[s[0]] = MTR_STA_LINES[s[0]] || []).push(L.code);
+  });
+});
+/* ============ 語言（繁體中文／English）同深淺色 ============ */
+var LANG = document.documentElement.lang === "en" ? "en" : "tc";
+var THEME = document.documentElement.dataset.theme || "system";
+var STR = {
+tc:{
+  appTitle:"香港交通到站", metaDesc:"九巴、龍運、城巴同港鐵即時到站時間，數據來自 data.gov.hk 開放數據。",
+  hkTime:"香港時間", lastUpdated:"最後更新", refresh:"立即更新到站時間", refreshTitle:"立即更新",
+  searchPlaceholder:"搜尋巴士路線或港鐵站，例如 1A、968、中環", searchLabel:"搜尋巴士路線或港鐵站", clearSearch:"清除搜尋",
+  langGroup:"語言 / Language", themeGroup:"深淺色選擇", themeLight:"淺色", themeDark:"深色", themeSystem:"系統",
+  tabFav:"收藏", tabBus:"巴士", tabMtr:"港鐵", navLabel:"主要分頁",
+  footerData:"即時數據：", footerSource:"（data.gov.hk 開放數據）", footerDisclaimer:"到站時間為營運商預測，實際以現場為準。",
+  indexNote:"路線搜尋用內嵌索引（{date} 由官方 API 生成），班次同站序即時向營運商攞。",
+  arriving:"即將到站", minUnit:"分鐘", minShort:"分", retry:"再試一次",
+  loadingEta:"載入到站時間…", etaError:"暫時攞唔到到站時間。", noService:"暫無班次",
+  arrivesAt:"{time} 到站", to:"往 {dest}", thisDirection:"此方向", platform:"{n} 號月台", delay:"服務延誤",
+  networkStale:"網絡不穩，暫時顯示上次更新嘅到站時間。",
+  liveHint:"可能係網絡問題，或者呢個 App 空間環境封鎖咗向營運商攞即時數據嘅請求；用匯出嘅單一 HTML 檔喺手機瀏覽器開，即時班次通常可以正常顯示。",
+  favTitle:"收藏", favSubEmpty:"常用車站放喺度，一開就睇到下一班。", favEmptyTitle:"未有收藏車站",
+  favEmptyBody:"去「巴士」搜尋路線、揀啱方向同車站，或者去「港鐵」揀綫同車站，撳星星就可以收藏，之後喺呢度即時睇到站時間。",
+  searchBusRoutes:"搜尋巴士路線", chooseMtrStation:"揀港鐵站", favSub:"即時到站時間，自動更新。", recent:"最近開啟",
+  favAdded:"已加入收藏", favRemoved:"已取消收藏", updatedToast:"已更新到站時間",
+  kmbShort:"九巴／龍運", ctbShort:"城巴", kmbFull:"九龍巴士／龍運巴士", ctbFull:"城巴", mtrName:"港鐵",
+  busTitle:"巴士", busSub:"喺上面搜尋框入路線號碼，同時搜九巴／龍運同城巴。", commonRoutes:"常用路線",
+  jointNote:"聯營路線會分開顯示兩間營運商嘅班次。",
+  routeMap:"路線地圖", stopsCount:"{n} 站", stopsTo:"{n} 站 · 往 {dest}", alongRoute:"沿途車站位置",
+  expandMap:"展開地圖", collapseMap:"收合地圖", loadingStops:"載入沿途車站同位置…",
+  mapAria:"{route} 路線車站地圖，可拖拉同縮放", zoomIn:"放大地圖", zoomOut:"縮小地圖", fitAll:"全線", fitAllAria:"顯示全線",
+  loadingStopPositions:"載入站位置…", legendStart:"起點", legendEnd:"終點", legendSelected:"已選站", legendNormal:"車站",
+  mapNote:"撳站點或者下面站名可以互相定位，紫色係已選站。連線係站與站之間嘅直線連接，唔係實際行車路線。",
+  shownStops:"已顯示 {shown}/{total} 站", loadingShownStops:"載入站位置… 已顯示 {shown}/{total} 站",
+  restNoCoords:"，其餘站未有座標",
+  tileFail:"地圖圖磚載入唔到，可能係 App 空間封鎖咗外部請求；站點位置照常標示。用匯出嘅 HTML 檔喺手機瀏覽器開，地圖通常可以正常顯示。",
+  stopSeq:"第 {seq} 站", startTag:"起", endTag:"終", loadingStopName:"載入站名…",
+  directionLabel:"選擇方向", fromOrig:"由 {orig} 開出", serviceType:"班次類型：",
+  normalService:"正常班次", specialService:"特別班次 {n}",
+  favThisStop:"收藏呢個站", favedThisStop:"已收藏呢個站",
+  routeNotFound:"搵唔到呢條路線，或者暫時攞唔到路線資料。", noStopsThisDir:"此方向暫無車站資料。",
+  stopsLoadFail:"沿途車站資料載入失敗。",
+  mtrTitle:"港鐵", mtrSub:"揀一條綫，再揀車站睇下四班車。", chooseStationSub:"揀車站睇即時班次。",
+  interchange:"轉乘站", loadingTrains:"載入班次…", noTrains:"暫無班次", trainsError:"暫時攞唔到班次",
+  depAt:"{time} 開出",
+  searchTitle:"搜尋「{q}」", resultsCount:"{n} 個結果", noResultsTitle:"搵唔到相關路線或車站",
+  noResultsBody:"試下入完整路線號碼（例如 1A、968、A21），或者港鐵站名（例如中環、將軍澳）。",
+  routeListStale:"{names}路線清單暫時更新唔到，以下結果來自內嵌路線索引（{date} 生成），搜尋照常用到；即時班次要成功連到營運商先顯示到。",
+  retryUpdate:"再試更新", andJoin:"同", stopFallback:"車站 {id}",
+  unfavAria:"取消收藏{name}", favAria:"收藏{name}"
+},
+en:{
+  appTitle:"Hong Kong Transport Arrivals", metaDesc:"Real-time KMB, Long Win, Citybus and MTR arrivals from data.gov.hk open data.",
+  hkTime:"Hong Kong time", lastUpdated:"Last updated", refresh:"Refresh arrival times now", refreshTitle:"Refresh now",
+  searchPlaceholder:"Search bus routes or MTR stations, e.g. 1A, 968, Central", searchLabel:"Search bus routes or MTR stations", clearSearch:"Clear search",
+  langGroup:"Language / 語言", themeGroup:"Light or dark theme", themeLight:"Light", themeDark:"Dark", themeSystem:"System",
+  tabFav:"Saved", tabBus:"Bus", tabMtr:"MTR", navLabel:"Main tabs",
+  footerData:"Live data: ", footerSource:"(data.gov.hk open data)", footerDisclaimer:"Arrival times are operator estimates; actual times may vary.",
+  indexNote:"Route search uses a built-in index (generated {date} from the official APIs); departures and stop sequences are fetched live from the operators.",
+  arriving:"Arriving", minUnit:"min", minShort:"min", retry:"Try again",
+  loadingEta:"Loading arrival times…", etaError:"Arrival times are unavailable right now. ", noService:"No departures",
+  arrivesAt:"Arrives {time}", to:"To {dest}", thisDirection:"This direction", platform:"Platform {n}", delay:"Service delay",
+  networkStale:"Connection is unstable; showing the last updated arrival times.",
+  liveHint:"This may be a network problem, or this app space may be blocking live requests to the operators. Opening the exported single HTML file in your phone browser usually shows live departures normally.",
+  favTitle:"Saved", favSubEmpty:"Keep your regular stops here and see the next departure at a glance.", favEmptyTitle:"No saved stops yet",
+  favEmptyBody:"Search for a bus route and choose a direction and stop, or pick an MTR line and station, then tap the star to save it here with live arrival times.",
+  searchBusRoutes:"Search bus routes", chooseMtrStation:"Choose an MTR station", favSub:"Live arrival times, updated automatically.", recent:"Recently opened",
+  favAdded:"Saved", favRemoved:"Removed from saved", updatedToast:"Arrival times updated",
+  kmbShort:"KMB / LWB", ctbShort:"Citybus", kmbFull:"Kowloon Motor Bus / Long Win Bus", ctbFull:"Citybus", mtrName:"MTR",
+  busTitle:"Bus", busSub:"Enter a route number above to search KMB / Long Win and Citybus together.", commonRoutes:"Common routes",
+  jointNote:"Jointly operated routes show each operator's departures separately.",
+  routeMap:"Route map", stopsCount:"{n} stops", stopsTo:"{n} stops · To {dest}", alongRoute:"Stop locations along the route",
+  expandMap:"Show map", collapseMap:"Hide map", loadingStops:"Loading stops and locations…",
+  mapAria:"Map of stops on route {route}; drag and zoom available", zoomIn:"Zoom in", zoomOut:"Zoom out", fitAll:"All", fitAllAria:"Show whole route",
+  loadingStopPositions:"Loading stop locations…", legendStart:"Start", legendEnd:"End", legendSelected:"Selected stop", legendNormal:"Stop",
+  mapNote:"Tap a marker or a stop name below to locate each other; the selected stop is purple. Lines connect stops directly and are not the actual driving route.",
+  shownStops:"Showing {shown}/{total} stops", loadingShownStops:"Loading stop locations… showing {shown}/{total} stops",
+  restNoCoords:"; the remaining stops have no coordinates",
+  tileFail:"Map tiles could not load, possibly because this app space blocks external requests; stop markers are still shown. Opening the exported HTML file in your phone browser usually displays the map normally.",
+  stopSeq:"Stop {seq}", startTag:"S", endTag:"E", loadingStopName:"Loading stop name…",
+  directionLabel:"Choose direction", fromOrig:"From {orig}", serviceType:"Service type: ",
+  normalService:"Normal service", specialService:"Special service {n}",
+  favThisStop:"Save this stop", favedThisStop:"This stop is saved",
+  routeNotFound:"This route could not be found, or route data is unavailable right now. ", noStopsThisDir:"No stop data for this direction.",
+  stopsLoadFail:"Stop data along the route failed to load. ",
+  mtrTitle:"MTR", mtrSub:"Choose a line, then a station to see the next four trains.", chooseStationSub:"Choose a station for live departures.",
+  interchange:"Interchange station", loadingTrains:"Loading trains…", noTrains:"No departures", trainsError:"Departures are unavailable right now",
+  depAt:"Departs {time}",
+  searchTitle:"Search “{q}”", resultsCount:"{n} results", noResultsTitle:"No matching routes or stations",
+  noResultsBody:"Try a full route number (e.g. 1A, 968, A21) or an MTR station name (e.g. Central, Tiu Keng Leng).",
+  routeListStale:"The {names} route list could not be updated; results below come from the built-in route index (generated {date}) and search still works. Live departures appear once the operator can be reached. ",
+  retryUpdate:"Retry update", andJoin:" and ", stopFallback:"Stop {id}",
+  unfavAria:"Remove {name} from saved", favAria:"Save {name}"
+}};
+function t(key, vars){
+  var s = (STR[LANG] && STR[LANG][key]) || STR.tc[key] || key;
+  if (vars) Object.keys(vars).forEach(function(k){ s = s.split("{" + k + "}").join(String(vars[k])); });
+  return s;
+}
+function isEN(){ return LANG === "en"; }
+function localized(tc, en){ return isEN() ? (en || tc || "") : (tc || en || ""); }
+function lineName(L){ return L ? localized(L.name, L.nameEn) : ""; }
+function staName(code){ var s = MTR_STA[code]; return s ? localized(s.tc, s.en) : code; }
+function staAltName(code){ var s = MTR_STA[code]; return s ? (isEN() ? s.tc : s.en) : ""; }
+function stationLabel(code){ return isEN() ? staName(code) + " Station" : staName(code) + "站"; }
+function stationAltLabel(code){ return isEN() ? staAltName(code) + "站" : staAltName(code) + " Station"; }
+function coShortName(co){ return co === "KMB" ? t("kmbShort") : t("ctbShort"); }
+function boundOrig(b){ return b ? localized(b.orig, b.origEn) : ""; }
+function boundDest(b){ return b ? localized(b.dest, b.destEn) : ""; }
+function stopNameHTML(info){
+  if (!info) return esc(t("loadingStopName"));
+  var primary = localized(info.tc, info.en);
+  var secondary = isEN() ? info.tc : info.en;
+  return esc(primary) + (secondary && secondary !== primary ? "<small>" + esc(secondary) + "</small>" : "");
+}
+function applyChrome(){
+  document.documentElement.lang = isEN() ? "en" : "zh-Hant-HK";
+  document.documentElement.dataset.theme = THEME;
+  document.title = t("appTitle");
+  var meta = document.querySelector('meta[name="description"]');
+  if (meta) meta.setAttribute("content", t("metaDesc"));
+  $("#clockLabel").textContent = t("hkTime");
+  $("#updatedLabel").textContent = t("lastUpdated");
+  var rb = $("#refreshBtn");
+  rb.setAttribute("aria-label", t("refresh")); rb.title = t("refreshTitle");
+  var si = $("#searchInput");
+  si.placeholder = t("searchPlaceholder"); si.setAttribute("aria-label", t("searchLabel"));
+  $("#clearSearch").setAttribute("aria-label", t("clearSearch"));
+  $("#langGroup").setAttribute("aria-label", t("langGroup"));
+  $("#themeGroup").setAttribute("aria-label", t("themeGroup"));
+  $all("[data-lang]").forEach(function(b){
+    var on = b.getAttribute("data-lang") === LANG;
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+  });
+  $all("[data-theme-choice]").forEach(function(b){
+    var choice = b.getAttribute("data-theme-choice");
+    var on = choice === THEME;
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+    b.textContent = t(choice === "light" ? "themeLight" : choice === "dark" ? "themeDark" : "themeSystem");
+  });
+  $("#tabLabel-fav").textContent = t("tabFav");
+  $("#tabLabel-bus").textContent = t("tabBus");
+  $("#tabLabel-mtr").textContent = t("tabMtr");
+  $("#bottomNav").setAttribute("aria-label", t("navLabel"));
+  $("#footerDataLabel").textContent = t("footerData");
+  $("#footerKmb").textContent = t("kmbShort");
+  $("#footerCtb").textContent = t("ctbShort");
+  $("#footerMtr").textContent = t("mtrName");
+  $("#footerSourceNote").textContent = t("footerSource");
+  $("#footerDisclaimer").textContent = t("footerDisclaimer");
+  if (typeof ROUTE_INDEX_DATE !== "undefined")
+    $("#indexNote").textContent = " " + t("indexNote", {date:ROUTE_INDEX_DATE});
+}
+
+/* ============ 小工具 ============ */
+function $(sel, el){ return (el || document).querySelector(sel); }
+function $all(sel, el){ return Array.prototype.slice.call((el || document).querySelectorAll(sel)); }
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+var hkTimeFmt = new Intl.DateTimeFormat("zh-HK",{timeZone:"Asia/Hong_Kong",hour:"2-digit",minute:"2-digit",hour12:false});
+var hkClockFmt = new Intl.DateTimeFormat("zh-HK",{timeZone:"Asia/Hong_Kong",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
+function fmtClock(ts){ return hkTimeFmt.format(new Date(ts)); }
+function minutesUntil(ts){ return Math.floor((ts - Date.now()) / 60000); }
+function minLabel(ts){
+  var m = minutesUntil(ts);
+  if (m <= 0) return {text:t("arriving"), soon:true, unit:""};
+  return {text:String(m), soon:false, unit:t("minUnit")};
+}
+var toastTimer = null;
+function toast(msg){
+  var t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2200);
+}
+var bannerKey = "";
+function showBanner(msg, key){
+  var b = $("#banner");
+  bannerKey = key || "";
+  if (msg){ b.textContent = msg; b.classList.add("show"); }
+  else { b.textContent = ""; b.classList.remove("show"); }
+}
+
+/* ============ localStorage（收藏、最近、清單 cache） ============ */
+var store = {
+  get:function(k, fallback){
+    try { var v = localStorage.getItem("hketa." + k); return v ? JSON.parse(v) : fallback; }
+    catch(e){ return fallback; }
+  },
+  set:function(k, v){
+    try { localStorage.setItem("hketa." + k, JSON.stringify(v)); } catch(e){ /* 容量滿就放棄 cache */ }
+  }
+};
+
+/* ============ API ============ */
+var KMB_BASE = "https://data.etabus.gov.hk/v1/transport/kmb/";
+var CTB_BASE = "https://rt.data.gov.hk/v2/transport/citybus/";
+var MTR_BASE = "https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php";
+var BUS_REFRESH_MS = 45000, MTR_REFRESH_MS = 25000, LIST_TTL_MS = 24 * 3600 * 1000;
+var mtrBackoffUntil = 0, mtrBackoffStep = 0;
+
+function fetchJSON(url){
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 15000) : null;
+  return fetch(url, ctrl ? {signal:ctrl.signal} : undefined).then(function(res){
+    if (timer) clearTimeout(timer);
+    if (!res.ok){ var e = new Error("HTTP " + res.status); e.status = res.status; throw e; }
+    return res.json();
+  }, function(err){ if (timer) clearTimeout(timer); throw err; });
+}
+
+/* 內嵌路線索引：2026-12-31 由九巴／龍運同城巴官方 API 即時生成（搜尋用；站序同 ETA 仍然即時 fetch） */
+var ROUTE_INDEX_DATE = "2026-12-31";
+var ROUTE_INDEX_TERMS = ["竹園邨","尖沙咀碼頭","中秀茂坪","長沙灣(蘇屋邨)","樂華","美孚","長沙灣","澤安邨","黃大仙","九龍城碼頭","白田(北)","慈雲山(北)","彩福","慈雲山(中)","紅磡(紅鸞道)","中港碼頭","觀塘(裕民坊)","慈雲山(南)","正康樓","彩雲","富山邨","啟德(啟晴邨)","毓華街","德福花園","紅磡(循環線)","啟德(德朗邨)","九龍灣站(循環線)","啟德郵輪碼頭","觀塘 (apm) (循環線)","觀塘 (apm)","牛頭角站","荔枝角","牛頭角","鯉魚門邨","長沙灣(麗閣邨)","美孚(美荔道)","昂船洲軍營(循環線)","樂富","竹園邨(循環線)","九龍站","海逸豪園","尖沙咀(循環線)","尖沙咀東(麼地道)","大角咀(循環線)","鑽石山站","啟德醫院","觀塘(翠屏道)","上秀茂坪","觀塘碼頭","紅磡站","安泰(北)","海麗邨","黃埔花園","長沙灣(海達邨)","安達臣","深水埗(欽州街)","寶達","維港灣","觀塘(雅麗道)","寶達(循環線)","觀塘站","尖沙咀東","彩褔","藍田(廣田邨)","油塘","彩虹","順利(循環線)","油塘(崇德圍)","平田","旺角(柏景灣)","藍田(康華苑)(循環線)","何文田(愛民邨)","九龍灣站","太子道東(麗晶花園)","順天","愛民(循環線)","鑽石山(啟翔苑)","啟業","旺角(循環線)","觀塘(循環線)","奧運站","順利","新蒲崗(循環線)","荃灣(荃威花園)","葵涌(麗瑤邨)","荃灣西站","石籬(循環線)","葵涌邨","石籬(大隴街)","石籬(梨貝街)","葵芳站","石籬商場","荃灣(石圍角)","象山","象山(循環線)","荃灣(如心廣場)","荃灣(愉景新城)","北潭涌","葵盛(中)","荃灣(灣景花園)","大窩口道富安樓","荃灣站(循環線)","葵涌(安蔭邨)","梨木樹(循環線)","梨木樹","長沙灣(海達邨)(循環線)","高鐵(西九龍站)","紅磡香港體育館","石圍角","葵興站","葵盛中(循環線)","油麻地","葵盛(東)","荃灣(海濱花園)","碩門邨","荃威花園(循環線)","荃灣(麗城花園)","麗港城","泥涌","葵涌(葵芳邨)","葵芳(南)","石蔭東邨","烏溪沙站","青衣(長安邨)","青衣碼頭","荃灣站","青衣(長青邨)","青衣(長康邨)","青衣(長亨邨)","藍田站","青衣(長宏邨)","葵盛","長青(循環線)","香港科學園","石蔭","耀安","保泰街","青衣邨","旺角東站","青衣站","美田","大圍站","昂船洲軍營","顯徑","水泉澳","秦石","新田圍","火炭駿洋邨","青龍頭","禾輋","將軍澳工業邨","青富苑","青衣(青富苑)","青衣站(循環線)","廣源","上村(循環線)","掃管笏","屯門巿中心","元朗 形點","元朗(西)","屯門(山景邨)","荔景(北)","屯門(良景邨)","屯門(建生邨)","寶田轉車站","田景邨(田裕樓)","屯門碼頭","葵芳(葵翠邨)","悅湖山莊","新屯門中心","屯門(龍門居)","屯門站","屯門(海榮路)","兆康站(南)","朗天苑","屯門公路轉車站","大埔墟站","林村許願樹","洪水橋(洪福邨)","梧桐寨 (白牛石)","大埔(太和)","錦上路站","上村","嘉道理農場","上村球場","洪水橋(洪元路)","大埔中心","天恩邨","屯門(大興邨)","屯門(寶田邨)","屯門(兆康苑)","屯門官立中學","峻巒","形點 (循環線)","朗屏邨","元朗公園","元朗公園(循環線)","朗屏邨悅屏樓","天水圍市中心","元朗(德業街)","天水圍站","天瑞","天耀","粉嶺(華明)","清河(循環線)","上水(清河)","大埔(富亨)","大埔中心(循環線)","富善/富亨/富蝶(循環線)","大埔(富善)","廣福(循環線)","大埔工業邨","大美督","富蝶總站","太和 (循環線)","愉翠苑","全安路(那打素醫院)","上水(循環線)","海聯廣場","上水站","香港教育大學","廣福街市","上水","文錦渡(新屋嶺)","粉嶺站","和合石(橋頭路)","九龍灣","九龍坑","三門仔(循環線)","運頭塘邨","廣福邨","攸壆路簡約公屋 (南)","上水站 (彩園路) (循環線)","古洞北(循環線)","和合石","鳳凰嶺邨","古洞北","元朗(鳳翔路)","八鄉路","沙頭角","上水(太平)","皇后山","粉嶺站 (循環線)","粉嶺站 (循環線) [不經山麗]","只往粉嶺名都","山麗苑","粉嶺中心","上水(彩園)","彩石邨","打鼓嶺 (蓮塘口岸)","美林","新翠","乙明邨街","穗禾苑","白石角","濱景花園","黃大仙(循環線)","黃泥頭","沙田市中心(循環線)","沙田巿中心","富安花園","黃大仙，樂富，廣源，富安花園","恆安","沙田站","錦英苑","馬鞍山市中心","沙田圍","長沙灣(甘泉街)","利安","尖沙咀","大學站","錦英苑(循環線)","頌安","錦英苑 (循環線)","大學站 (循環線)","駿景園","瀝源","觀塘(翠屏北邨)","恒康街","將軍澳(彩明)","清水灣","彩虹轉車站- 碧海樓","坑口站","香港科技大學","寶林","香港科技大學(北)","香港科技大學(南)","坪石 / 彩虹站","觀塘","西貢","油麻地(九龍中央郵政局)","翠林","黃石碼頭","康盛花園","將軍澳中心","牛頭角站(循環線)","坑口(北)(將軍澳醫院)","康城站","西貢北(西貢警署)","堅尼地城","德輔道中","卑路乍街","木廠街","跑馬地馬場","筲箕灣","紅磡海底隧道","蒲飛路","深水埗(白田邨)","小西灣(藍灣半島)","太古(康怡廣場)","華貴","數碼港","寶馬山","九龍城(盛德街)","銅鑼灣(邊寧頓街)","何文田","中環(港澳碼頭)","北角(百福道)","堅尼地城(卑路乍灣)","鰂魚涌(祐民街)","炮台山站","跑馬地(下)","長沙灣(深旺道)","旺角(奶路臣街)","柴灣(康翠臺)","基榮小學","華富(中)","海怡半島","利東邨","深水埗(大坑東)","澤安","廣播道","翠竹花園","黃大仙站(循環線)","翠竹花園(循環線)","安達","安泰","觀塘定富街","藍田站(循環線)","安泰(南)(恆泰樓)","荔枝角站","安秀道","油塘站(循環線)","高嶺道","尖沙咀東(循環線)","啟德巴士總站","馬灣(珀欣路)","深井(浪翠園)","青龍頭村","荃灣(循環線)","青衣(美景花園)","荃威花園","長宏(循環線)","美景花園(循環線)","博康","江夏圍","元朗(循環線)","元朗(康樂路)","掃管笏(循環線)","管翠路","星堤","顯發邨","屯門(置樂花園)","青發街簡約公屋","屯門公路轉車站(循環線)","洪天路洪福邨","臨華街遊樂場","屯門(三聖邨)","粉嶺(祥華)","上水(天平)","業旺邨","火炭(山尾街)","天恆邨","荃灣眾安街","朗屏站","洪元路(洪福邨)","銀田花園","媽橫路(山水樓)","天慈","天富","祖堯","翠麗花園","富榮花園","深水埗","粉嶺(聯和墟)","尖沙咀(廣東道)","白石角(循環線)","博研路","香港科學園(循環線)","粉嶺站(循環線)","華明(循環線)","粉嶺(暉明路)","烏蛟騰","天富苑欣富閣","上水(缸瓦甫)","粉嶺站(循環線) [上午特別路線]","粉嶺站(循環線) [下午特別路線]","新田圍 (循環線)","尖沙咀海防道","新田圍(循環線)","美松苑(循環線)","濱景花園(循環線)","火炭站 (循環線)","火炭站","火炭駿洋邨 (循環線)","長沙灣 (循環線)","美松苑","深水埗(循環線)","西沙灣交通交匯處","佐敦(循環線)","水泉澳(上)","沙田市中心","富安花園(循環線)","調景嶺站","旺角","坑口(銀澳路)","尚德","長沙灣(海盈邨)","唐明苑","百勝角(循環線)","將軍澳工業邨(循環線)","上環","北角(健康村)","中環(渡輪碼頭)","大埔頭","大埔 (汀太路)","小西灣","大埔(汀太路)","銅鑼灣(天后)","中環(香港站)","中環(林士街)","金鐘站(東)","曉光街(曉麗苑)","金鐘(海富中心)","中環街市","中環(機利文街)","彩雲(豐盛街)","筲箕灣(耀東邨)","安泰(西)(和泰樓)","安泰(西)","杏花邨","鴨脷洲(利樂街)","銅鑼灣(東院道)","中環(交易廣場)","坑口(明德邨)","坑口","沙田馬場","灣仔(會展)","會展站","灣仔(港灣道)","金鐘站","粉嶺公路","灣仔","粉錦公路","林錦公路","灣仔(菲林明道)","銅鑼灣(棉花路)","北角","翠怡花園","中環","屯門(富泰邨)","鰂魚涌(英皇道)","銅鑼灣(維園)","銅鑼灣","富泰邨","洪水橋","菲林明道","粉嶺置福圍","美田(美致樓)","田心村","機場及港珠澳大橋","國泰城","兆康路","火炭(駿景園)","落馬洲站 ‧ 福田口岸","皇崗口岸","元朗廣場","元朗大棠路","香園圍 ‧ 蓮塘口岸","元朗(朗日路)","元朗(形點)","東涌(逸東)","航天城","東涌碼頭","機場(地面運輸中心)","寶怡花園","飛機維修區","元朗(媽橫路)","天頌苑頌棋閣","屯門(紅橋)","東涌發展碼頭","[九巴遊香港] 尖沙咀、旺角及黃大仙","[九巴遊香港] 尖沙咀及旺角","鴨脷洲邨","葵盛(循環線)","元朗站","機場(暢達路)","太和","東涌站","調景嶺","港珠澳大橋香港口岸","屯門公路轉車站(九龍方向)","兆康站(北)","西沙 GO PARK","香港故宮文化博物館","啟德(沐元街)","康怡廣場","愉景廣場","坑口 (名成街)","星光大道","香港維港凱悅尚萃酒店","白石角(科研路)","寶琳新都城","中環碼頭","曼克頓山","北角香港維港凱悅尚萃酒店","迪士尼樂園","青嶼幹線轉車站(循環線)","機場(循環線)","航膳東路(循環線)","超級一號貨站","翔東邨","機場(貨運及航膳區)","東涌(滿東)","啟德體育園","麗港公園","創紀之城","西九文化區 ‧ 尖沙咀 ‧ 高鐵站","機場博覽館","洪元路洪福邨","長康邨康祥樓","中環 (港澳碼頭)","跑馬地 (上)","北角碼頭","觀塘 (裕民坊)","竹園","白田邨","小西灣 (藍灣半島)","太古 (康怡廣場)","華貴邨","紅磡 (海逸豪園)","何文田邨","渣甸山","尖沙咀 (麼地道)","坪石邨","彩福邨","北角 (百福道)","蘇屋邨","堅尼地城 (卑路乍灣)","鰂魚涌 (祐民街)","慈雲山 (中)","跑馬地 (下)","深水埗 (欽州街)","長沙灣 (深旺道)","小西灣運動場","中環3號碼頭","羅便臣道／柏道","金鐘 (添馬街)","麥當勞道","柏道","旭龢道 (半山區)","嘉亨灣","赤柱炮台 (閘口)／馬坑","山頂","灣仔 (會展新翼)","中環 (香港摩天輪)","花園道","華富 (中)","北角 (健康中街)","堅尼地城 (卑路乍灣)／上環","沙田 (愉翠苑)","跑馬地／黃泥涌峽","黃泥涌道 (樂活道)","啟德 (沐安街)","長沙灣 (海達)","啟德郵輪碼頭 (經:旺角)","高鐵西九龍站 (經:旺角)","尖沙咀／高鐵西九龍站","佐敦及尖沙咀","九龍塘 (又一城)","啟德站 (A 出口)","啟德跑道區","土瓜灣","啟德站","啟德-AIRSIDE (經宋皇臺站)","啟德醫院 / 郵輪碼頭","維港1號","柏道／羅便臣道","西灣河","中環 (3 / 5 號碼頭)","勵德邨","荷李活道","中環 (交易廣場)","赤柱市場","耀東邨","慈雲山 (北)","北角 (健康村)","中環碼頭／上環","天后站","大埔 (汀太路／富蝶)","金鐘(東)","金鐘 (西)","香港仔 (經域多利道)","置富花園","金鐘","柴灣 (東)","柴灣站","柴灣墳場／歌連臣角","銅鑼灣 (中央圖書館)","中環 (天星碼頭)","摩星嶺","黃竹坑／華富 (南)","華富 (北)","羅便臣道","華富 (南)","堅尼地城站","黃竹坑","深灣／海洋公園","柴灣(東)","屯門 (菁田及和田)","尖沙咀 (九龍站)","菁田邨","香港體育館","大坑徑","屯門 (和田及菁田)","上水 (天平邨)","粉嶺皇后山 (經:上水站)","西沙灣","馬鞍山市中心 (經烏溪沙站)","白石角 (經大學站)","西沙GO PARK / 西沙灣","西沙灣  (經:大圍)","荃灣站 (經:長沙灣)","西沙灣(經:大圍)","尖沙咀(麼地道)","九龍灣 (經 觀塘)","銅鑼灣 (摩頓台)","石排灣 (經香港仔)","摩星嶺／堅尼地城","銅鑼灣／香港大球場","銅鑼灣 (威非路道)","金鐘 (東)","寶達邨","彩雲 (豐盛街)","馬頭圍邨","啟德","順利邨","沙田第一城","中環 (香港站)","海洋公園 (正門／水上樂園)","海洋公園 (水上樂園)","黃竹坑站","啟德 (啟晴邨)","鴨脷洲 (利樂街)","銅鑼灣 (東院道)","粉嶺皇后山","馬鞍山 (利安邨)","馬鞍山 (富安花園)","馬鞍山 (烏溪沙站)","馬鞍山 (耀安邨)","水泉澳邨","將軍澳 (康盛花園)","坑口 (經:日出康城)","小西灣邨","調景嶺站 (經:日出康城)","赤柱炮台 (閘口)","石排灣","華貴 (經:香港仔)","海麗邨／南昌站","海盈邨","白田 (北)","泓景臺／富昌邨","石排灣 (經:香港仔)","中環 (林士街)","深灣","中環 (港澳碼頭 / 永和街)","金鐘 (海富中心)/ 中環(畢打街)","太古城","中環 (永和街)","數碼港／華富 (北)","海洋公園","黃竹坑站／石排灣","銅鑼灣 (邊寧頓街)","田灣","興華 (經銅鑼灣)","金鐘 (樂禮街)","啟德 (經: 觀塘)","粉嶺皇后山 (經:大埔)","大圍站 (經:大埔)","清水灣半島 (經:日出康城)","將軍澳站","蘇屋","將軍澳工業邨 (經:日出康城)","清水灣半島 (經:尚德)","蘇屋 (經:旺角及美孚)","日出康城","紅磡及土瓜灣","日出康城／將軍澳工業邨","火炭 (駿洋邨) (經:沙田)","大圍站 (經:沙田)","高鐵西九龍站","長沙灣 (甘泉街) (經: 旺角)","興華邨","耀東 (惠亨街)","鰂魚涌","寶馬山／北角","東華東院","石澳","灣仔 (港灣道)","大埔 (富蝶)","灣仔 (會議展覽中心)","鴨脷洲大街","中環 (怡和大廈)","海怡半島／鴨脷洲邨","荃灣 (愉景新城／荃灣西站)","葵盛 (東)","荃灣 (愉景新城)","鴨脷洲大街／田灣","堅道","青衣 (長安邨)","長安邨","青衣 (翠怡花園)","長宏邨","屯門 (置樂花園)","銅鑼灣 (摩頓台)／金鐘 (西)","鴨脷洲邨 / 利南工業區","屯門 (龍門居)","屯門 (悅湖山莊)","天水圍 (天恩邨)","銅鑼灣 (經天水圍北)","天水圍 (天瑞邨)","銅鑼灣 (經天水圍南)","香港仔","長沙灣 (甘泉街)","香港仔 (石排灣)","數碼港 (經域多利道)","落馬洲 (新田)","香港仔 (成都道)","馬鞍山 (烏溪沙站)／西沙灣","沙田 (美田邨)","火炭(駿洋邨)","火炭 (駿洋邨)","歌連臣角","機場 (經港珠澳大橋香港口岸)","深灣 (經海洋公園)","啟德 (經尖沙咀)","將軍澳 (寶琳)","啟德世運道 (經 宋皇臺站)","屯門青山灣 (經洪水橋)","深圳灣口岸","山景邨","屯門市中心","欣澳站","上水 (寶運路) (經粉嶺站)","香園圍口岸 (經粉嶺站)","香園圍口岸","大圍站 (經大埔)","香園圍口岸 (經大埔)","航天城 (經東涌北)","東涌 (滿東邨)","東涌 (翔東邨)","大角咀 (維港灣)","何文田 (愛民邨)","東涌 (逸東邨)","航天城 (經:東涌北)","藍田 (北)","慈雲山 (南)","機場 (地面運輸中心)","機場 (經東涌北)","星光維港","中環碼頭-天星小輪","尖沙咀 ．落日飛車","中環碼頭-天星小輪 ．落日飛車","西九文化區 ．落日飛車","中環碼頭 -香港摩天輪","赤柱村／赤柱市集  ．落日飛車","赤柱村／赤柱市集","中環碼頭 -香港摩天輪 ．落日飛車","沙田 (廣源)","尖沙咀 (天星碼頭)","機場 (經逸東邨)","馬鞍山 (錦英苑)","調景嶺 (景嶺路)","鰂魚涌 (海澤街)","旺角 (經尖沙咀)","杏花邨 (城巴創富道車廠)","機場 / 港珠澳大橋香港口岸","旺角 / 南昌","租賃包車","八達通夜遊票","青嶼幹線巴士轉乘站","機場 (一號客運大樓／博覽館)","裕雅苑","駿坪路 (亞洲空運中心)","機場 (一號客運大樓)","東涌車廠","東涌 (北)","亞洲國際博覽館"];
+var ROUTE_INDEX_TERMS_EN = ["CHUK YUEN ESTATE","STAR FERRY","SAU MAU PING (CENTRAL)","CHEUNG SHA WAN (SO UK ESTATE)","LOK WAH","MEI FOO","CHEUNG SHA WAN","CHAK ON ESTATE","WONG TAI SIN","KOWLOON CITY FERRY","PAK TIN (NORTH)","TSZ WAN SHAN (NORTH)","CHOI FOOK","TSZ WAN SHAN (CENTRAL)","HUNG HOM (HUNG LUEN ROAD)","CHINA FERRY TERMINAL","KWUN TONG (YUE MAN SQUARE)","TSZ WAN SHAN (SOUTH)","CHING HONG HOUSE","CHOI WAN","FU SHAN ESTATE","KAI TAK (KAI CHING ESTATE)","YUK WAH STREET","TELFORD GARDENS","HUNG HOM (CIRCULAR)","KAI TAK (TAK LONG ESTATE)","KOWLOON BAY STATION (CIRCULAR)","Kai Tak Cruise Terminal","KWUN TONG (apm) (CIRCULAR)","KWUN TONG (apm)","NGAU TAU KOK STATION","LAI CHI KOK","NGAU TAU KOK","LEI YUE MUN ESTATE","CHEUNG SHA WAN (LAI KOK ESTATE)","MEI FOO (MEI LAI ROAD)","NGONG SHUEN CHAU BARRACKS (CIRCULAR)","LOK FU","CHUK YUEN ESTATE (CIRCULAR)","KOWLOON STATION","LAGUNA VERDE","TSIM SHA TSUI (CIRCULAR)","TSIM SHA TSUI EAST (MODY ROAD)","TAI KOK TSUI (CIRCULAR)","DIAMOND HILL STATION","KAI TAK HOSPITAL","KWUN TONG (TSUI PING ROAD)","SAU MAU PING (UPPER)","KWUN TONG FERRY","HUNG HOM STATION","ON TAI (NORTH)","HOI LAI ESTATE","WHAMPOA GARDEN","CHEUNG SHA WAN (HOI TAT ESTATE)","ANDERSON","SHAM SHUI PO (YEN CHOW ST)","PO TAT","ISLAND HARBOURVIEW","KWUN TONG (ELEGANCE ROAD)","PO TAT (CIRCULAR)","KWUN TONG STATION","TSIM SHA TSUI EAST","CHOI FOOK","LAM TIN (KWONG TIN ESTATE)","YAU TONG","CHOI HUNG","SHUN LEE (CIRCULAR)","YAU TONG (SHUNG TAK WAI)","PING TIN","MONG KOK (PARK AVENUE)","LAM TIN (HONG WAH COURT) (CIRCULAR)","HO MAN TIN (OI MAN ESTATE)","KOWLOON BAY STATION","PRINCE EDWARD ROAD EAST (RICHLAND GARDENS)","SHUN TIN","OI MAN (CIRCULAR)","DIAMOND HILL (KAI CHEUNG COURT)","KAI YIP","MONG KOK (CIRCULAR)","KWUN TONG (CIRCULAR)","OLYMPIC STATION","SHUN LEE","SAN PO KONG (CIRCULAR)","TSUEN WAN (ALLWAY GARDENS)","KWAI CHUNG (LAI YIU ESTATE)","TSUEN WAN WEST STATION","SHEK LEI (CIRCULAR)","KWAI CHUNG ESTATE","SHEK LEI (TAI LOONG STREET)","SHEK LEI (LEI PUI ST)","KWAI FONG STATION","SHEK LEI COMMERCIAL COMPLEX","TSUEN WAN (SHEK WAI KOK)","CHEUNG SHAN","CHEUNG SHAN (CIRCULAR)","TSUEN WAN (NINA TOWER)","TSUEN WAN (DISCOVERY PARK)","PAK TAM CHUNG","KWAI SHING (CENTRAL)","TSUEN WAN (BAYVIEW GARDEN)","FU ON HOUSE, TAI WO HAU ROAD","TSUEN WAN STATION (CIRCULAR)","KWAI CHUNG (ON YAM ESTATE)","LEI MUK SHUE (CIRCULAR)","LEI MUK SHUE","CHEUNG SHA WAN (HOI TAT ESTATE)(Circular)","HIGH SPEED RAIL WEST KOWLOON STATION","HONG KONG COLISEUM","SHEK WAI KOK","KWAI HING STATION","KWAI SHING CENTRAL (CIRCULAR)","YAU MA TEI","KWAI SHING (EAST)","TSUEN WAN (RIVIERA GARDENS)","SHEK MUN ESTATE","ALLWAY GARDENS (CIRCULAR)","TSUEN WAN (BELVEDERE GARDEN)","LAGUNA CITY","NAI CHUNG","KWAI CHUNG (KWAI FONG ESTATE)","KWAI FONG (SOUTH)","SHEK YAM EAST ESTATE","WU KAI SHA STATION","TSING YI (CHEUNG ON ESTATE)","TSING YI FERRY","TSUEN WAN STATION","TSING YI (CHEUNG CHING ESTATE)","TSING YI (CHEUNG HONG ESTATE)","TSING YI (CHEUNG HANG ESTATE)","LAM TIN STATION","TSING YI (CHEUNG WANG ESTATE)","KWAI SHING","CHEUNG CHING (CIRCULAR)","HONG KONG SCIENCE PARK","SHEK YAM","YIU ON","PO TAI STREET","TSING YI ESTATE","MONG KOK EAST STATION","TSING YI STATION","MEI TIN","TAI WAI STATION","NGONG SHUEN CHAU BARRACKS","HIN KENG","SHUI CHUEN O","CHUN SHEK","SUN TIN WAI","FO TAN CHUN YEUNG ESTATE","TSING LUNG TAU","WO CHE","TSEUNG KWAN O INDUSTRIAL ESTATE","CHING FU COURT","Tsing Yi(Ching Fu Court)","Tsing Yi Station (Circular)","KWONG YUEN","SHEUNG TSUEN (CIRCULAR)","SO KWUN WAT","TUEN MUN CENTRAL","YOHO MALL (YUEN LONG)","YUEN LONG (WEST)","TUEN MUN (SHAN KING ESTATE)","LAI KING (NORTH)","TUEN MUN (LEUNG KING ESTATE)","TUEN MUN (KIN SANG ESTATE)","PO TIN BBI","TIN KING ESTATE (TIN YUE HOUSE)","TUEN MUN PIER HEAD","KWAI FONG (KWAI TSUI ESTATE)","YUET WU VILLA","SUN TUEN MUN CENTRE","TUEN MUN (LUNG MUN OASIS)","TUEN MUN STATION","TUEN MUN (HOI WING ROAD)","SIU HONG STATION (SOUTH)","LONG TIN COURT","TUEN MUN ROAD BBI","TAI PO MARKET STATION","LAM TSUEN WISHING TREE","HUNG SHUI KIU (HUNG FUK ESTATE)","NG TUNG CHAI (PAK NGAU SHEK)","TAI PO (TAI WO)","KAM SHEUNG ROAD STATION","SHEUNG TSUEN","KADOORIE FARM","SHEUNG TSUEN PLAYGROUND","HUNG SHUI KIU (HUNG YUEN ROAD)","TAI PO CENTRAL","TIN YAN ESTATE","TUEN MUN (TAI HING ESTATE)","TUEN MUN (PO TIN ESTATE)","TUEN MUN (SIU HONG COURT)","TUEN MUN GOVERNMENT SECONDARY SCHOOL","PARK YOHO","YOHO MALL (CIRCULAR)","LONG PING ESTATE","YUEN LONG PARK","YUEN LONG PARK (CIRCULAR)","YUET PING HOUSE LONG PING ESTATE","TIN SHUI WAI TOWN CENTRE","YUEN LONG (TAK YIP STREET)","TIN SHUI WAI STATION","TIN SHUI","TIN YIU","FANLING (WAH MING)","CHING HO (CIRCULAR)","SHEUNG SHUI (CHING HO)","TAI PO (FU HENG)","TAI PO CENTRAL (CIRCULAR)","FU SHIN / FU HENG / FU TIP (CIRCULAR)","TAI PO (FU SHIN)","KWONG FUK (CIRCULAR)","TAI PO INDUSTRIAL ESTATE","TAI MEI TUK","FU TIP BUS TERMINUS","TAI WO (CIRCULAR)","YU CHUI COURT","CHUEN ON ROAD (NETHERSOLE HOSPITAL)","SHEUNG SHUI (CIRCULAR)","LUEN WO HUI (UNION PLAZA)","SHEUNG SHUI STATION","EDUCATION UNIVERSITY OF HONG KONG","KWONG FUK MARKET","SHEUNG SHUI","MAN KAM TO(SAN UK LING)","FANLING STATION","WO HOP SHEK (KIU TAU ROAD)","KOWLOON BAY","KAU LUNG HANG","SAM MUN TSAI (CIRCULAR)","WAN TAU TONG","KWONG FUK ESTATE","YAU POK ROAD LIGHT PUBLIC HOUSING (SOUTH)","SHEUNG SHUI STATION (CHOI YUEN ROAD) (CIRCULAR)","KWU TUNG NORTH (CIRCULAR)","WO HOP SHEK","FUNG WONG LENG ESTATE","KWU TUNG NORTH","YUEN LONG(FUNG CHEUNG ROAD)","PAT HEUNG ROAD","SHA TAU KOK","SHEUNG SHUI (TAI PING)","QUEEN'S HILL","FANLING STATION (CIRCULAR)","FANLING STATION (CIRCULAR)","FANLING STATION","SHAN LAI CRT","FANLING CTR","SHEUNG SHUI (CHOI YUEN)","CHOI SHEK ESTATE","TA KWU LING (LIANTANG PORT)","MEI LAM","SUN CHUI","JAT MIN CHUEN STREET","SUI WO COURT","PAK SHEK KOK","RAVANA GARDEN","WONG TAI SIN (CIRCULAR)","WONG NAI TAU","SHA TIN CENTRAL (CIRCULAR)","SHATIN CENTRAL","CHEVALIER GARDEN","LOK FU, KWONG YUEN & CHEVALIER GARDEN","HENG ON","SHATIN STATION","KAM YING COURT","MA ON SHAN TOWN CENTRE","SHATIN WAI","CHEUNG SHA WAN (KOM TSUN STREET)","LEE ON","TSIM SHA TSUI","UNIVERSITY STATION","KAM YING COURT (CIRCULAR)","CHUNG ON","KAM YING COURT (CIRCULAR)","UNIVERSITY STATION (CIRCULAR)","ROYAL ASCOT","LEK YUEN","KWUN TONG (TSUI PING NORTH ESTATE)","HANG HONG STREET","TSEUNG KWAN O (CHOI MING)","CLEAR WATER BAY","CHOI HUNG BBI - PIK HOI HOUSE","HANG HAU STATION","HKUST","PO LAM","H.K.U.S.T (NORTH)","H.K.U.S.T. (SOUTH)","PING SHEK / CHOI HUNG STATION","KWUN TONG","SAI KUNG","YAU MA TEI (KOWLOON CENTRAL POST OFFICE)","TSUI LAM","WONG SHEK PIER","HONG SING GARDEN","PARK CENTRAL","NGAU TAU KOK STATION (CIRCULAR)","HANG HAU (NORTH) (TSEUNG KWAN O HOSPITAL)","LOHAS PARK STATION","SAI KUNG NORTH (SAI KUNG POLICE STATION)","Kennedy Town","DES VOEUX RD CENTRAL","BELCHER'S STREET","MOK CHEONG STREET","Happy Valley Racecourse","Shau Kei Wan","CROSS HARBOUR TUNNEL","Pokfield Road","Sham Shui Po (Pak Tin Estate)","SIU SAI WAN (ISLAND RESORT)","TAIKOO(KORNHILL PLAZA)","WAH KWAI","Cyberport","Braemar Hill","SUNG WONG TOI ROAD","CAUSEWAY BAY (PENNINGTON STREET)","HO MAN TIN","CENTRAL (MACAO FERRY)","NORTH POINT (PAK FUK ROAD)","KENNEDY TOWN (BELCHER BAY)","QUARRY BAY (YAU MAN STREET)","FORTRESS HILL STATION","HAPPY VALLEY (LOWER)","CHEUNG SHA WAN (SHAM MONG ROAD)","MONG KOK (NELSON ST)","CHAI WAN (GREENWOOD TERRACE)","KEI WING PRIMARY SCHOOL","WAH FU (CENTRAL)","South Horizons","Lei Tung Estate","SHAM SHUI PO (TAI HANG TUNG)","CHAK ON","BROADCAST DRIVE","TSUI CHUK GARDEN","WONG TAI SIN STATION (CIRCULAR)","TSUI CHUK GARDEN (CIRCULAR)","ON TAT","ON TAI","TING FU STREET KWUN TONG","LAM TIN STATION (CIRCULAR)","ON TAI (SOUTH) (HANG TAI HOUSE)","LAI CHI KOK STATION","ON SAU ROAD","YAU TONG STATION (CIRCULAR)","KO LING ROAD","TSIM SHA TSUI EAST (CIRCULAR)","KAI TAK BUS TERMINUS","MA WAN(PAK YAN ROAD)","SHAM TSENG (SEA CREST VILLA)","TSING LUNG TAU TSUEN","TSUEN WAN (CIRCULAR)","TSING YI (MAYFAIR GARDENS)","ALLWAY GARDENS","CHEUNG WANG (CIRCULAR)","MAYFAIR GARDENS (CIRCULAR)","POK HONG","KONG HA WAI","YUEN LONG (CIRCULAR)","YUEN LONG (HONG LOK ROAD)","SO KWUN WAT (CIRCULAR)","KWUN CHUI ROAD","AVIGNON","HIN FAT ESTATE","TUEN MUN (CHI LOK FA YUEN)","TSING FAT STREET LIGHT PUBLIC HOUSING","TUEN MUN ROAD BBI (CIRCULAR)","HUNG FUK ESTATE HUNG TIN ROAD","LAM WAH STREET PLAYGROUND","TUEN MUN (SAM SHING ESTATE)","FANLING (CHEUNG WAH)","SHEUNG SHUI (TIN PING)","YIP WONG ESTATE","FO TAN   (SHAN MEI ST)","TIN HENG ESTATE","CHUNG ON STREET TSUEN WAN","LONG PING STATION","HUNG FUK ESTATE HUNG YUEN ROAD","SILVER FIELD GARDEN","MA WANG ROAD (SAN SHUI HOUSE)","TIN TSZ","TIN FU","CHO YIU","TSUI LAI GARDEN","CHARMING GARDEN","SHAM SHUI PO","FANLING (LUEN WO HUI)","TSIM SHA TSUI (CANTON ROAD)","PAK SHEK KOK (CIRCULAR)","POK YIN ROAD","HONG KONG SCIENCE PARK (CIRCULAR)","FANLING STATION (CIRCULAR)","WAH MING (CIRCULAR)","FANLING (FAI MING ROAD)","WU KAU TANG","YAN FU HOUSE TIN FU COURT","SHEUNG SHUI KONG NGA PO","FANLING STATION (CIR.) [AM]","FANLING STATION (CIR.) [PM]","SUN TIN WAI (CIRCULAR)","HAIPHONG ROAD TSIM SHA TSUI","SUN TIN WAI (CIRCULAR)","MEI CHUNG COURT (CIRCULAR)","RAVANA GARDEN (CIRCULAR)","FO TAN STATION (CIRCULAR)","FO TAN STATION","FO TAN CHUN YEUNG ESTATE (CIRCULAR)","CHEUNG SHA WAN (CIRCULAR)","MEI CHUNG COURT","SHAM SHUI PO (CIRCULAR)","Sai Sha Residences Transport Interchange","JORDAN (CIRCULAR)","SHUI CHUEN O (UPPER)","Sha Tin Central","CHEVALIER GARDEN (CIRCULAR)","Tiu Keng Leng Station","Mong Kok","HANG HAU (NGAN O ROAD)","SHEUNG TAK","CHEUNG SHA WAN (HOI YING ESTATE)","TONG MING COURT","PAK SHING KOK (CIRCULAR)","TSEUNG KWAN O INDUSTRIAL ESTATE (CIRCULAR)","SHEUNG WAN","NORTH POINT (HEALTHY VILLAGE)","CENTRAL (CENTRAL FERRY PIERS)","TAI PO TAU","TAI PO (TING TAI ROAD)","SIU SAI WAN","TAI PO (TING TAI ROAD)","CAUSEWAY BAY (TIN HAU)","CENTRAL (HONG KONG STATION)","CENTRAL (RUMSEY STREET)","ADMIRALTY STATION (EAST)","HIU KWONG STREET (HIU LAI COURT)","ADMIRALTY (ADMIRALTY CENTRE)","CENTRAL MARKET","CENTRAL (GILMAN STREET)","CHOI WAN (FUNG SHING STREET)","SHAU KEI WAN (YIU TUNG ESTATE)","ON TAI (WEST) (WO TAI HOUSE)","ON TAI (WEST)","Heng Fa Chuen","AP LEI CHAU LEE LOK ST","CAUSEWAY BAY (EASTERN HOSPITAL ROAD)","CENTRAL (EXCHANGE SQUARE)","HANG HAU (MING TAK ESTATE)","HANG HAU","SHATIN RACE COURSE","Wan Chai (HKCECE)","EXHIBITION CENTRE STATION","WAN CHAI (HARBOUR ROAD)","ADMIRALTY STATION","FAN KAM ROAD","WAN CHAI","FAN KAM ROAD","LAM KAM ROAD","WAN CHAI (FLEMING ROAD)","CAUSEWAY BAY (COTTON PATH)","NORTH POINT","GREENFIELD GARDEN","Central","TUEN MUN (FU TAI ESTATE)","QUARRY BAY (KING'S ROAD)","CAUSEWAY BAY (VICTORIA PARK)","Causeway Bay","FU TAI ESTATE","HUNG SHUI KIU","FLEMING ROAD","CHI FUK CIRCUIT","MEI TIN (MEI CHI HOUSE)","Tin Sam Village","AIRPORT and HZMB Control Point","Cathay City","Siu Hong Road","Fo Tan (Royal Ascot)","LOK MA CHAU STATION ‧ FUTIAN PORT","HUANGGANG PORT","YUEN LONG PLAZA","YUEN LONG TAI TONG ROAD","HEUNG YUEN WAI ‧ LIANTANG PORT","YUEN LONG (LONG YAT ROAD)","YUEN LONG (YOHO MALL)","TUNG CHUNG (YAT TUNG)","SKYCITY","Tung Chung Pier","AIRPORT (GROUND TRANSPORTATION CENTRE)","BLOSSOM GARDEN","AIRCRAFT MAINTENANCE AREA","Yuen Long (Ma Wang Road)","Chung Ki House, Tin Chung Court","Tuen Mun (Hung Kiu)","Tung Chung Pier","[KMB Tour HK] TSIM SHA TSUI, MONG KOK and WONG TAI","[KMB Tour HK] TSIM SHA TSUI and MONG KOK","Ap Lei Chau Estate","KWAI SHING (CIRCULAR)","YUEN LONG STATION","AIRPORT (CHEONG TAT ROAD)","TAI WO","TUNG CHUNG STATION","TIU KENG LENG","HZMB Hong Kong Port","Tuen Mun Road BBI (Kowloon Bound)","SIU HONG STATION (NORTH)","GO PARK","Hong Kong Palace Museum","KAI TAK (MUK YUEN STREET)","Kornhill Plaza","DISCOVERY BAY PLAZA","HANG HAU (MING SHING STREET)","Avenue of Stars","Hyatt Centric Victoria Harbour Hong Kong","PAK SHEK KOK (FO YIN ROAD)","METRO CITY","Central (Ferry Piers)","Manhattan Hill","Hyatt Centric Victoria Harbour Hong Kong","DISNEYLAND","Lantau Link BBI (Circular)","Airport(Circular)","Catering Road East(Circular)","Super Terminal One","Cheung Tung Estate","AIRPORT (CARGO AND CATERING AREA)","Tung Chung (Mun Tung)","Kai Tak Sports Park","LAGUNA PARK","MILLENNIUM CITY","WKCD ‧ TSIM SHA TSUI ‧ HIGH SPEED RAIL","AsiaWorld-Expo","HUNG FUK ESTATE, HUNG YUEN ROAD","HONG CHEUNG HOUSE, CHEUNG HONG ESTATE","Central (Macao Ferry)","Happy Valley (Upper)","North Point Ferry Pier","Kwun Tong (Yue Man Square)","Chuk Yuen","Pak Tin Estate","Siu Sai Wan (Island Resort)","Tai Koo (Kornhill Plaza)","Wah Kwai Estate","Hung Hom (Laguna Verde)","Ho Man Tin Estate","Jardine's Lookout","Tsim Sha Tsui (Mody Road)","Ping Shek Estate","Choi Fook Estate","North Point (Pak Fuk Road)","So Uk Estate","Kennedy Town (Belcher Bay)","Quarry Bay (Yau Man Street)","Tsz Wan Shan (Central)","Happy Valley (Lower)","Sham Shui Po (Yen Chow Street)","Cheung Sha Wan (Sham Mong Road)","Siu Sai Wan Sports Ground","Central Pier 3","Robinson Road / Park Road","Admiralty (Tamar Street)","MacDonnell Road","Park Road","Kotewall Road (Mid-levels)","Grand Promenade","Stanley Fort (Gate) / Ma Hang","The Peak","Wan Chai (HKCEC Extension)","Central (Hong Kong Observation Wheel)","Garden Road","Wah Fu (Central)","North Point (Healthy Street Central)","Kennedy Town (Belcher Bay) / Sheung Wan","Sha Tin (Yu Chui Court)","Happy Valley / Wong Nai Chung Gap","Wong Nai Chung Road (Broadwood Road)","Kai Tak (Muk On Street)","Cheung Sha Wan (Hoi Tat)","Kai Tak Cruise Terminal (via: Mong Kok)","HSR West Kowloon Station (via: Mong Kok)","Tsim Sha Tsui / High Speed Rail West Kowloon Station","Jordan & Tsim Sha Tsui","Kowloon Tong (Festival Walk)","Kai Tak Station (Exit A)","Kai Tak Runway Area","To Kwa Wan","Kai Tak Station","Kai Tak -AIRSIDE (via Sung Wong Toi Station)","Kai Tak Hospital / Cruise Terminal","One Victoria","Park Road / Robinson Road","Sai Wan Ho","Central (Pier 3/5)","Lai Tak Tsuen","Hollywood Road","Central (Exchange Square)","Stanley Market","Yiu Tung Estate","Tsz Wan Shan (North)","North Point (Healthy Village)","Central (Ferry Piers) / Sheung Wan","Tin Hau Station","Tai Po (Ting Tai Road / Fu Tip)","Admiralty (East)","Admiralty (West)","Aberdeen (via Victoria Road)","Chi Fu Fa Yuen","Admiralty","Chai Wan (East)","Chai Wan Station","Chai Wan Cemeteries / Cape Collinson","Causeway Bay (Central Library)","Central (Star Ferry)","Felix Villas","Wong Chuk Hang / Wah Fu (South)","Wah Fu (North)","Robinson Road","Wah Fu (South)","Kennedy Town Station","Wong Chuk Hang","Sham Wan / Ocean Park","Chai Wan (East)","Tuen Mun (Ching Tin and Wo Tin)","Tsim Sha Tsui (Kowloon Station)","Ching Tin Estate","Hong Kong Coliseum","Tai Hang Drive","Tuen Mun (Wo Tin and Ching Tin)","Sheung Shui (Tin Ping Estate)","Queen’s Hill Fanling (via: Sheung Shui Station)","Sai Sha Residences","Ma On Shan Town Centre (Via Wu Kai Sha Station)","Pak Shek Kok (Via University Station)","GO PARK Sai Sha / Sai Sha Residences","Sai Sha Residences (via: Tai Wai)","Tsuen Wan Station (via: Cheung Sha Wan)","Sai Sha Residences (via: Tai Wai)","Tsim Sha Tsui (Mody Road)","Kowloon Bay (via Kwun Tong)","Causeway Bay (Moreton Terrace)","Shek Pai Wan (via Aberdeen)","Felix Villas / Kennedy Town","Causeway Bay / Hong Kong Stadium","Causeway Bay (Whitfield Road)","Admiralty (East)","Po Tat Estate","Choi Wan (Fung Shing Street)","Ma Tau Wai Estate","Kai Tak","Shun Lee Estate","City One Shatin","Central (Hong Kong Station)","Ocean Park (Main Entrance / Water World)","Ocean Park (Water World)","Wong Chuk Hang Station","Kai Tak (Kai Ching Estate)","Ap Lei Chau (Lee Lok Street)","Causeway Bay (Eastern Hospital Road)","Queen's Hill Fanling","Ma On Shan (Lee On Estate)","Ma On Shan (Chevalier Garden)","Ma On Shan (Wu Kai Sha Station)","Ma On Shan (Yiu On Estate)","Shui Chuen O Estate","Tseung Kwan O (Hong Sing Garden)","Hang Hau (via: LOHAS Park)","Siu Sai Wan Estate","Tiu Keng Leng Station (via: LOHAS Park)","Stanley Fort (Gate)","Shek Pai Wan","Wah Kwai (via: Aberdeen)","Hoi Lai Estate / Nam Cheong Station","Hoi Ying Estate","Pak Tin (North)","Banyan Garden / Fu Cheong Estate","Shek Pai Wan (via: Aberdeen)","Central (Rumsey Street)","Sham Wan","Central (Macao Ferry / Wing Wo Street)","Admiralty (Admiralty Centre)/ Central (Pedder Street)","Taikoo Shing","Central (Wing Wo Street)","Cyberport / Wah Fu (North)","Ocean Park","Wong Chuk Hang Station / Shek Pai Wan","Causeway Bay (Pennington Street)","Tin Wan","Hing Wah (via Causeway Bay)","Admiralty (Rodney Street)","Kai Tak (Via: Kwun Tong)","Queen's Hill Fanling (via: Tai Po)","Tai Wai Station (via: Tai Po)","Oscar By The Sea (via: LOHAS Park)","Tseung Kwan O Station","So Uk","Tseung Kwan O Industrial Estate (via: LOHAS Park)","Oscar by the Sea (via: Sheung Tak)","So Uk (via: Mong Kok and Mei Foo)","LOHAS Park","Hung Hom and To Kwa Wan","LOHAS Park / Tseung Kwan O Industrial Estate","Fo Tan (Chun Yeung Estate) (via: Sha Tin)","Tai Wai Station (via: Sha Tin)","High Speed Rail West Kowloon Station","Cheung Sha Wan (Kom Tsun Street) (via: Mong Kok)","Hing Wah Estate","Yiu Tung (Wai Hang Street)","Quarry Bay","Braemar Hill / North Point","Tung Wah Eastern Hospital","Shek O","Wan Chai (Harbour Road)","Tai Po (Fu Tip)","Wan Chai (HKCEC)","Main Street Ap Lei Chau","Central (Jardine House)","South Horizons / Ap Lei Chau Estate","Tsuen Wan (Discovery Park / Tsuen Wan West Station)","Kwai Shing (East)","Tsuen Wan (Discovery Park)","Main Street Ap Lei Chau / Tin Wan","Caine Road","Tsing Yi (Cheung On Estate)","Cheung On Estate","Tsing Yi (Greenfield Garden)","Cheung Wang Estate","Tuen Mun (Chi Lok Fa Yuen)","Causeway Bay (Moreton Terrace) / Admiralty (West)","Ap Lei Chau Estate / Lee Nam Industrial Area","Tuen Mun (Lung Mun Oasis)","Tuen Mun (Yuet Wu Villa)","Tin Shui Wai (Tin Yan Estate)","Causeway Bay (via Tin Shui Wai North)","Tin Shui Wai (Tin Shui Estate)","Causeway Bay (via Tin Shui Wai South)","Aberdeen","Cheung Sha Wan (Kom Tsun Street)","Aberdeen (Shek Pai Wan)","Cyberport  (via Victoria Road)","Lok Ma Chau (San Tin)","Aberdeen (Chengtu Road)","Ma On Shan (Wu Kai Sha Station) / Sai Sha Residences","Shatin (Mei Tin Estate)","Fo Tan (Chun Yeung Estate)","Fo Tan (Chun Yeung Estate)","Cape Collinson","Airport (via HZMB Hong Kong Port)","Sham Wan (via Ocean Park)","Kai Tak (via Tsim Sha Tsui)","Tseung Kwan O (Po Lam)","Kai Tak Olympic Avenue (via Sung Wong Toi Station)","Tuen Mun Castle Peak Bay (via Hung Shui Kiu)","Shenzhen Bay Port","Shan King Estate","Tuen Mun Town Centre","Sunny Bay Station","Sheung Shui (Po Wan Road) (via Fanling Station)","Heung Yuen Wai Port (via Fanling Station)","Heung Yuen Wai Port","Tai Wai Station (via Tai Po)","Heung Yuen Wai Port (via Tai Po)","SKYCITY (via Tung Chung North)","Tung Chung (Mun Tung Estate)","Tung Chung (Cheung Tung Estate)","Tai Kok Tsui (Island Harbourview)","Ho Man Tin (Oi Man Estate)","Tung Chung (Yat Tung Estate)","SKYCITY (via: Tung Chung North)","Lam Tin (North)","Tsz Wan Shan (South)","Airport (Ground Transportation Centre)","Airport (via Tung Chung North)","Victoria Star","Central Ferry - Star Ferry","Tsim Sha Tsui","Central Ferry - Star Ferry","West Kowloon Cultural District","Central Ferry - Hong Kong Observation Wheel","Stanley Village / Stanley Market","Stanley Village / Stanley Market","Central Ferry - Hong Kong Observation Wheel","Sha Tin (Kwong Yuen)","Tsim Sha Tsui (Star Ferry)","Airport (via Yat Tung Estate)","Ma On Shan (Kam Ying Court)","Tiu Keng Leng (King Ling Road)","Quarry Bay (Hoi Chak Street)","Mongkok (via Tsim Sha Tsui)","Heng Fa Chuen (Citybus Chong Fu Road Garage)","Airport / HZMB Hong Kong Port","Mongkok /  Nam Cheong","Chartered","Octopus Night Pass","Lantau Link Bus-Bus Interchange","Airport (Passenger Terminal 1 / AsiaWorld-Expo)","Yu Nga Court","Chun Ping Road (Asia Airfreight Terminal)","Airport (Passenger Terminal 1)","Tung Chung Garage","Tung Chung (North)","AsiaWorld-Expo"];
+var ROUTE_INDEX_KMB = "1|O|1|0|1;1|I|1|1|0;1A|O|1|2|1;1A|I|1|1|2;2|O|1|1|3;2|I|1|3|1;2A|O|1|4|5;2A|I|1|5|4;2B|O|1|0|6;2B|I|1|6|0;2D|O|1|7|8;2D|I|1|8|7;2E|O|1|9|10;2E|I|1|10|9;2F|O|1|11|6;2F|O|2|11|6;2F|I|1|6|11;2P|O|1|6|11;2X|O|1|12|5;2X|I|1|5|12;3B|O|1|13|14;3B|I|1|14|13;3C|O|1|11|15;3C|I|1|15|11;3D|O|1|13|16;3D|O|2|17|16;3D|O|3|18|16;3D|I|1|16|13;3D|I|2|16|17;3M|O|1|11|19;3M|I|1|19|11;3M|I|2|19|17;3X|O|1|11|15;3X|O|2|11|15;3X|I|1|15|11;5|O|1|20|1;5|I|1|1|20;5A|O|1|21|1;5A|I|1|1|21;5C|O|1|13|1;5C|O|2|22|1;5C|I|1|1|13;5C|I|2|1|13;5D|O|1|23|24;5M|O|1|25|26;5P|O|1|13|1;5P|I|1|1|13;5R|O|1|27|28;5R|O|2|27|29;5R|O|3|30|27;6|O|1|1|31;6|I|1|31|1;6C|O|1|9|5;6C|I|1|5|9;6D|O|1|32|5;6D|I|1|5|32;6E|O|1|3|33;6E|I|1|33|3;6F|O|1|9|34;6F|I|1|34|9;6P|O|1|3|33;6P|I|1|33|3;6R|O|1|35|36;7|O|1|1|37;7|I|1|37|1;7B|O|1|14|37;7B|I|1|37|14;7M|O|1|37|38;8|O|1|1|39;8|I|1|39|1;8P|O|1|40|41;9|O|1|12|42;9|I|1|42|12;10|O|1|19|43;11|O|1|13|39;11|O|2|44|39;11|I|1|39|13;11|I|2|39|13;11A|O|1|0|45;11B|O|1|46|9;11B|I|1|9|46;11C|O|1|0|47;11C|I|1|47|0;11D|O|1|37|48;11D|I|1|48|37;11K|O|1|0|49;11K|I|1|49|0;11X|O|1|50|49;11X|I|1|49|50;12|O|1|51|42;12|I|1|42|51;12A|O|1|52|53;12A|I|1|53|52;13|O|1|54|55;13|I|1|55|54;13D|O|1|56|57;13D|O|2|56|57;13D|I|1|57|56;13M|O|1|58|59;13M|O|2|56|60;13P|O|1|56|34;13X|O|1|56|61;13X|O|2|56|61;13X|O|3|62|61;13X|O|5|56|61;13X|I|1|61|56;13X|I|2|61|56;14|O|1|33|15;14|I|1|15|33;14B|O|1|32|63;14B|O|3|4|63;14B|I|1|63|32;14D|O|1|64|65;14D|O|2|63|65;14D|I|1|65|64;14H|O|1|64|66;14X|O|1|67|41;15|O|1|68|14;15|I|1|14|68;15A|O|1|68|11;15A|I|1|11|68;15X|O|1|63|49;15X|I|1|49|63;16|O|1|63|69;16|O|2|68|69;16|I|1|69|63;16M|O|1|16|70;16P|O|1|48|69;16P|I|1|69|48;16X|O|1|63|69;16X|I|1|69|63;17|O|1|16|71;17|O|2|72|71;17|O|3|73|71;17|I|1|71|16;17A|O|1|71|45;17P|O|1|74|71;18|O|1|53|75;19|O|1|54|76;19|I|1|76|54;21|O|1|19|49;21|I|1|49|19;23|O|1|48|66;23|O|2|74|48;23M|O|1|4|66;23M|O|2|4|66;24|O|1|77|78;24|O|2|77|78;24|O|3|77|78;26|O|1|74|61;26|I|1|61|74;26M|O|1|65|79;26X|O|1|74|61;26X|I|1|61|74;27|O|1|74|78;27X|O|1|74|80;27X|I|1|80|74;28|O|1|4|1;28|I|1|1|4;28B|O|1|12|21;28B|I|1|21|12;28B|I|2|21|12;28S|O|1|16|4;29M|O|1|81|82;30|O|1|83|6;30|I|1|6|83;30|I|2|84|83;30X|O|1|83|52;30X|I|1|52|83;30X|I|2|52|83;31|O|1|85|86;31A|O|1|87|88;31B|O|1|88|80;31B|I|1|80|88;31M|O|1|89|90;31M|I|1|90|89;31P|O|1|91|90;32|O|1|92|80;32|I|1|80|92;32H|O|1|93|31;32H|I|1|31|93;32M|O|1|90|94;33|O|1|85|64;33|I|1|64|85;33A|O|1|95|69;33A|I|1|69|95;33B|O|1|85|64;33B|I|1|64|85;33R|O|1|96|97;33R|I|1|97|96;33X|O|1|85|64;33X|I|1|64|85;34|O|1|98|99;34|I|1|99|98;34|I|2|100|98;34M|O|1|99|101;35A|O|1|102|61;35A|I|1|61|102;35X|O|1|102|61;35X|I|1|61|102;36|O|1|85|103;36|O|2|104|85;36A|O|1|104|105;36B|O|1|104|106;36B|I|1|106|104;36M|O|1|104|90;36M|I|1|90|104;36R|O|1|107|108;36X|O|1|104|42;36X|I|1|42|104;37|O|1|80|98;37|O|2|80|98;37|I|1|98|80;37M|O|1|109|110;37X|O|1|87|111;38|O|1|112|68;38|I|1|68|112;38A|O|1|113|5;38A|I|1|5|113;38B|O|1|113|114;38B|I|1|114|113;38P|O|1|98|68;38P|I|1|68|98;39A|O|1|85|115;39M|O|1|83|101;40|O|1|116|117;40|O|2|116|117;40|I|1|117|116;40A|O|1|109|68;40B|O|1|87|68;40E|O|1|118|119;40E|I|1|120|118;40P|O|1|95|48;40P|O|2|121|48;40P|I|1|48|95;40X|O|1|122|87;40X|O|3|122|120;40X|I|1|87|122;41A|O|1|123|61;41A|I|1|61|123;41M|O|1|124|125;41M|I|1|125|124;41R|O|1|107|126;42|O|1|127|81;42|I|1|81|127;42A|O|1|128|106;42A|I|1|106|128;42C|O|1|128|129;42C|I|1|129|128;42M|O|1|130|96;42M|I|1|96|130;43|O|1|127|85;43|I|1|85|127;43A|O|1|130|88;43A|I|1|88|130;43B|O|1|126|85;43B|I|1|85|126;43C|O|1|127|57;43C|I|1|57|128;43D|O|1|130|131;43M|O|1|90|132;43P|O|1|85|133;43P|I|1|133|85;43S|O|1|134|133;43S|I|1|133|134;43X|O|1|135|85;43X|O|2|136|85;43X|I|1|85|135;44|O|1|137|138;44|I|1|138|137;44M|O|1|139|87;44M|O|2|123|109;44M|I|1|87|139;45|O|1|9|84;45|I|1|84|9;46|O|1|106|84;46|I|1|84|106;46P|O|1|140|90;46P|I|1|90|140;46R|O|1|141|142;46R|I|1|142|141;46S|O|1|143|95;46S|I|1|95|143;46X|O|1|143|5;46X|I|1|5|143;47A|O|1|144|120;47A|O|3|144|120;47A|I|1|120|144;47X|O|1|145|112;47X|O|2|145|112;47X|O|4|146|112;47X|I|1|112|145;48P|O|1|147|148;48P|I|1|148|147;48X|O|1|149|99;48X|I|1|99|149;49|O|1|124|150;49|I|1|150|124;49A|O|1|151|85;49A|I|1|85|151;49E|O|1|130|150;49E|O|2|130|150;49E|I|1|150|130;49E|I|2|150|130;49M|O|1|152|153;49P|O|1|133|124;49X|O|1|154|124;49X|O|2|114|124;49X|O|3|154|124;49X|I|1|124|154;51|O|1|95|155;52P|O|1|156|69;52X|O|1|157|69;52X|I|1|69|157;53|O|1|158|95;53|I|1|95|158;54|O|1|159|155;57M|O|1|160|161;57M|I|1|161|160;58M|O|1|162|90;58M|O|2|163|90;58M|O|3|164|90;58M|I|1|90|162;58P|O|1|90|165;58X|O|1|162|138;58X|O|2|163|138;58X|I|1|138|162;59A|O|1|166|167;59A|I|1|167|166;59M|O|1|166|125;59M|O|2|168|125;59M|O|3|169|125;59M|I|1|125|166;59X|O|1|166|138;59X|O|2|169|138;59X|O|3|170|138;59X|I|1|138|166;60M|O|1|171|125;60M|I|1|125|171;60X|O|1|157|106;60X|I|1|106|157;61M|O|1|172|161;61M|I|1|161|172;61P|O|1|156|125;61P|I|1|125|156;61X|O|1|157|9;61X|I|1|9|157;62P|O|1|157|33;62X|O|1|173|33;62X|I|1|33|173;63|O|1|174|175;63|O|2|174|175;63|I|1|175|174;63|I|2|175|174;63R|O|1|176|177;63R|I|1|177|176;63X|O|1|178|106;63X|I|1|106|178;64K|O|1|159|176;64K|O|2|179|180;64K|O|3|181|182;64K|I|1|176|159;64P|O|1|176|183;64S|O|1|184|181;64X|O|1|185|133;65K|O|1|179|186;65X|O|1|187|133;66M|O|1|188|95;66M|I|1|95|188;66X|O|1|188|80;66X|I|1|80|188;67M|O|1|189|90;67M|O|2|190|90;67M|O|3|189|191;67M|I|1|90|189;67X|O|1|190|138;67X|I|1|138|190;68|O|1|192|193;68A|O|1|194|139;68A|I|1|139|194;68E|O|1|195|139;68E|I|1|139|195;68F|O|1|192|196;68M|O|1|125|159;68M|I|1|159|125;68X|O|1|178|69;68X|O|3|159|69;68X|O|4|197|69;68X|I|1|69|178;69|O|1|198|199;69|I|1|199|198;69C|O|1|187|48;69C|O|2|187|48;69C|I|1|48|187;69M|O|1|90|198;69M|I|1|198|90;69P|O|1|200|90;69X|O|1|201|106;69X|O|2|202|106;69X|I|1|106|201;70K|O|1|203|204;70K|O|2|205|203;71A|O|1|206|176;71A|I|1|176|206;71B|O|1|206|207;71K|O|1|180|176;71K|I|1|176|180;71P|O|1|180|208;71S|O|1|209|210;72|O|1|180|6;72|I|1|6|180;72A|O|1|141|211;72A|I|1|211|141;72C|O|1|212|176;72K|O|1|213|214;72X|O|1|213|69;72X|I|1|69|213;73|O|1|203|211;73|O|2|203|186;73|I|1|211|203;73|I|2|186|203;73A|O|1|203|215;73A|I|1|215|203;73B|O|1|216|217;73B|O|2|218|216;73B|O|3|216|219;73B|O|4|220|219;73D|O|1|95|209;73D|I|1|221|95;73F|O|1|95|220;73F|I|1|220|95;73K|O|1|222|223;73K|O|2|222|223;73K|I|1|223|222;73K|I|2|223|222;73P|O|1|95|212;73P|I|1|212|95;73S|O|1|224|225;73S|O|2|224|225;73S|I|1|225|224;73X|O|1|95|209;73X|O|2|95|209;73X|I|1|209|95;74|O|1|213|64;74|I|1|64|213;74A|O|1|180|77;74A|I|1|77|180;74B|O|1|226|186;74B|I|1|186|48;74C|O|1|227|48;74D|O|1|227|48;74D|I|1|48|227;74E|O|1|212|48;74E|I|1|48|212;74F|O|1|48|220;74F|I|1|220|48;74K|O|1|176|228;74K|O|2|176|228;74P|O|1|48|186;74P|I|1|186|48;74P|I|2|133|48;74R|O|1|180|97;74R|I|1|97|180;74X|O|1|186|48;74X|O|2|229|48;74X|O|3|230|48;74X|I|1|48|186;75F|O|1|176|220;75F|O|2|176|220;75F|I|1|220|176;75K|O|1|212|176;75K|I|1|176|212;75P|O|1|212|176;75X|O|1|209|9;75X|I|1|9|209;75X|I|2|9|209;76|O|1|231|232;76A|O|1|219|233;76K|O|1|205|194;76K|O|2|203|194;76K|I|1|194|205;76S|O|1|224|234;76S|I|1|234|224;77|O|1|235|236;77|I|1|236|235;77K|O|1|222|237;77K|O|2|222|159;77K|O|3|222|238;77K|I|1|237|222;78|O|1|239|240;78A|O|1|241|242;78A|O|3|241|243;78A|O|4|241|244;78A|O|5|245|244;78A|O|6|246|241;78B|O|1|241|247;78B|O|2|241|247;78B|I|1|247|241;78K|O|1|240|239;78K|I|1|239|240;78K|I|3|239|203;78S|O|1|222|239;78S|I|1|239|222;79K|O|1|248|249;79K|O|2|224|249;79K|I|1|249|248;79K|I|3|249|224;80|O|1|250|48;80|O|2|250|48;80|I|1|48|250;80A|O|1|250|48;80K|O|1|251|215;80K|I|1|215|251;80P|O|1|143|48;80X|O|1|145|48;80X|O|2|252|48;80X|O|3|146|48;80X|I|1|48|145;81|O|1|149|106;81|I|1|106|149;81C|O|1|135|42;81C|I|1|42|135;81K|O|1|146|253;81K|I|1|253|146;81K|I|2|253|146;81K|I|3|253|146;82B|O|1|140|141;82C|O|1|154|133;82C|I|1|133|154;82D|O|1|254|141;82D|I|1|141|254;82K|O|1|140|215;82K|I|1|215|140;82X|O|1|255|256;83A|O|1|144|48;83K|O|1|257|258;83K|O|2|114|259;83P|O|1|257|149;83S|O|1|257|259;83S|I|1|259|257;83X|O|1|144|48;83X|O|2|257|48;83X|I|1|48|144;83X|I|2|48|257;84M|O|1|260|37;84M|O|2|260|261;84M|O|3|37|260;85|O|1|147|9;85|I|1|9|147;85A|O|1|154|9;85A|I|1|9|154;85B|O|1|145|9;85K|O|1|262|263;85K|I|1|263|262;85M|O|1|264|256;85P|O|1|118|14;85P|I|1|14|118;85S|O|1|135|14;85X|O|1|265|14;85X|I|1|14|265;86|O|1|257|5;86|I|1|5|257;86A|O|1|266|267;86A|I|1|267|266;86C|O|1|268|6;86C|I|1|6|268;86K|O|1|264|263;86K|I|1|263|264;86S|O|1|264|263;86S|O|2|265|263;86S|I|1|263|264;87B|O|1|146|57;87B|I|1|57|146;87C|O|1|264|49;87C|I|1|49|264;87D|O|1|264|49;87D|O|3|265|49;87D|O|4|264|49;87D|I|1|49|264;87E|O|1|118|269;87E|I|1|42|118;87K|O|1|270|271;87K|O|2|270|271;87K|O|3|264|270;87K|O|4|265|270;87K|O|5|270|268;87P|O|1|268|272;87R|O|1|107|122;87S|O|1|270|273;87S|I|1|264|274;88|O|1|2|141;88|I|1|141|2;88K|O|1|143|275;88K|I|1|275|143;88X|O|1|253|68;88X|O|2|253|68;88X|I|1|68|253;88X|I|2|68|253;89|O|1|276|277;89|I|1|277|276;89B|O|1|266|65;89B|I|1|65|266;89C|O|1|262|46;89C|O|2|262|46;89C|I|1|46|262;89D|O|1|122|129;89D|I|1|129|122;89D|I|2|129|122;89P|O|1|265|129;89P|O|2|278|129;89P|O|3|265|129;89S|O|1|144|122;89S|O|2|144|122;89S|I|1|122|144;89X|O|1|263|46;89X|I|1|46|263;90|O|1|114|279;91|O|1|280|44;91|I|1|44|280;91|I|2|281|280;91B|O|1|282|283;91M|O|1|284|44;91M|I|1|44|284;91M|I|2|285|284;91P|O|1|44|283;91P|I|1|286|287;91S|O|1|280|288;92|O|1|289|44;92|O|2|289|44;92|I|1|44|289;92R|O|1|289|290;92R|I|1|1|289;93A|O|1|284|48;93A|I|1|48|284;93K|O|1|291|138;93K|I|1|138|291;93M|O|1|279|284;93P|O|1|284|69;93P|I|1|69|284;94|O|1|292|289;94|I|1|289|292;95|O|1|291|39;95|I|1|39|291;96|O|1|293|211;96|O|2|294|211;96|I|1|211|293;96R|O|1|44|292;96R|I|1|292|44;97|O|1|122|293;97|I|1|293|122;98|O|1|150|295;98|O|3|150|30;98A|O|1|296|295;98A|O|3|30|296;98C|O|1|296|5;98C|I|1|5|296;98D|O|1|296|61;98D|O|2|296|61;98D|O|3|297|61;98D|O|4|296|61;98D|I|1|61|296;98E|O|1|296|5;98E|I|1|5|296;98P|O|1|293|61;98P|I|1|61|296;98R|O|1|107|296;98S|O|1|296|5;98S|I|1|5|296;99|O|1|262|289;99|I|1|289|262;99R|O|1|270|298;99R|I|1|298|270;101|O|1|16|299;101|O|2|16|300;101|O|3|16|301;101|O|9|302|299;101|I|1|299|16;101|I|2|300|16;101R|O|1|303|16;101X|O|1|16|299;101X|O|2|16|299;101X|I|1|299|16;102|O|1|304|5;102|I|1|5|304;102P|O|1|304|5;102P|I|1|5|304;102P|I|3|305|304;102R|O|1|303|5;103|O|1|0|306;103|I|1|306|0;104|O|1|299|307;104|I|1|307|299;106|O|1|8|308;106|I|1|308|8;106A|O|1|8|309;106P|O|1|8|308;106P|I|1|308|8;106P|I|2|308|8;107|O|1|226|310;107|O|2|226|310;107|I|1|310|226;107|I|2|310|226;107P|O|1|40|311;107P|I|1|311|40;108|O|1|77|312;108|O|3|313|314;108|I|1|312|77;109|O|1|315|316;109|I|1|316|315;110|O|1|304|41;110|O|2|304|42;110|O|5|304|41;110|O|6|304|42;111|O|1|287|316;111|I|1|316|287;111P|O|1|12|316;111P|I|1|316|12;112|O|1|317|3;112|I|1|3|317;113|O|1|65|318;113|I|1|318|65;115|O|1|9|316;115|I|1|316|9;115P|O|1|40|316;116|O|1|13|319;116|I|1|319|13;116|I|2|320|13;117|O|1|55|321;117|I|1|321|55;118|O|1|322|308;118|O|2|323|308;118|O|3|305|308;118|I|1|308|322;118|I|3|324|322;118P|O|1|308|322;118P|O|4|308|325;118P|I|1|322|308;170|O|1|263|326;170|O|2|263|326;170|I|1|326|263;170|I|2|326|263;171|O|1|31|327;171|O|2|31|327;171|O|7|31|327;171|I|1|327|31;171|I|2|327|31;171|I|9|327|31;171A|O|1|328|31;171P|O|1|327|31;182|O|1|215|316;182|I|1|316|215;182X|O|1|316|215;203C|O|1|329|42;203C|I|1|42|329;203C|I|2|42|329;203E|O|1|65|39;203E|I|1|39|65;203S|O|1|330|42;208|O|1|331|61;208|I|1|61|331;211|O|1|332|333;211A|O|1|37|334;213A|O|1|335|287;213B|O|1|336|337;213D|O|1|2|78;213E|O|1|54|39;213E|O|2|54|39;213E|I|1|39|54;213E|I|2|39|54;213M|O|1|336|338;213S|O|1|335|338;213X|O|1|339|41;213X|O|2|339|41;214|O|1|64|267;214|O|2|56|340;214|I|1|267|64;214P|O|1|341|340;215P|O|1|63|39;215R|O|1|107|74;215X|O|1|63|39;215X|O|2|63|39;215X|I|1|39|63;216M|O|1|129|342;219X|O|1|117|41;219X|O|4|343|41;224R|O|1|107|8;224X|O|1|77|344;224X|O|2|77|344;224X|O|3|345|344;230R|O|1|39|346;230R|I|1|346|39;230X|O|1|83|52;234A|O|1|347|85;234A|O|2|348|85;234A|I|1|85|347;234B|O|1|85|347;234B|I|1|347|85;234C|O|1|148|277;234C|I|1|277|148;234D|O|1|148|277;234D|I|1|277|148;234P|O|1|99|1;234X|O|1|42|99;234X|I|1|99|42;235|O|1|102|349;235M|O|1|102|90;235M|I|1|90|102;238M|O|1|113|125;238M|I|1|125|113;238P|O|1|113|15;238X|O|1|113|15;238X|I|1|15|113;240X|O|1|257|109;240X|I|1|109|257;241X|O|1|126|9;241X|I|1|9|126;242X|O|1|128|269;242X|I|1|42|128;243M|O|1|350|96;243M|I|1|96|350;243P|O|1|350|351;248M|O|1|139|352;249M|O|1|139|353;249X|O|1|354|139;249X|I|1|139|354;249X|I|2|139|141;251A|O|1|181|155;251B|O|1|238|155;251C|O|1|355|356;251C|O|2|355|357;251M|O|1|182|125;252|O|1|175|358;252|O|2|175|359;252|O|3|360|175;252B|O|1|361|269;252S|O|1|361|48;252S|I|1|48|362;252X|O|1|361|129;252X|O|2|156|129;252X|I|1|129|362;253|O|1|363|364;258A|O|1|178|129;258D|O|1|189|129;258D|I|1|129|189;258P|O|1|178|129;258P|I|1|129|365;258S|O|1|188|129;258X|O|1|189|48;258X|I|1|48|189;259B|O|1|166|269;259C|O|1|169|269;259D|O|1|170|33;259D|O|3|168|33;259D|I|1|33|170;259R|O|1|107|166;259S|O|1|170|48;259S|I|1|48|170;259X|O|1|170|48;259X|I|1|48|170;259X|I|3|366|170;260B|O|1|157|269;260C|O|1|367|90;260C|I|1|90|367;260R|O|1|107|190;260X|O|1|189|49;260X|O|3|188|49;260X|I|1|49|189;261|O|1|367|368;261|I|1|368|367;261B|O|1|367|39;261B|O|2|156|39;261P|O|1|190|369;261S|O|1|370|369;261X|O|1|363|368;261X|I|1|368|363;263|O|1|171|263;263|I|1|263|171;263A|O|1|171|133;263A|I|1|133|171;263B|O|1|171|371;263B|I|1|371|171;263C|O|1|171|220;263C|I|1|220|171;264X|O|1|176|202;264X|I|1|202|176;265B|O|1|372|69;265B|I|1|69|372;265M|O|1|372|84;265M|I|1|84|372;265P|O|1|187|125;265P|I|1|373|187;265S|O|1|198|220;265S|O|2|198|220;265S|I|1|211|198;267X|O|1|190|129;267X|I|1|129|190;268|O|1|231|238;268|I|1|238|231;268A|O|1|194|48;268A|I|1|48|194;268B|O|1|374|14;268B|O|3|375|14;268B|I|1|14|374;268C|O|1|374|48;268C|O|2|376|48;268C|I|1|48|374;268C|I|2|337|374;268C|I|4|48|374;268M|O|1|192|85;268M|I|1|85|192;268P|O|1|377|48;268P|I|1|48|374;268X|O|1|178|106;268X|O|3|197|106;268X|I|1|106|178;269B|O|1|198|14;269B|O|4|187|14;269B|I|1|14|198;269C|O|1|198|48;269C|O|5|378|48;269C|I|1|48|198;269D|O|1|379|276;269D|O|2|200|276;269D|O|3|379|276;269D|O|4|379|276;269D|I|1|276|379;269M|O|1|187|380;269M|I|1|380|187;269P|O|1|119|187;269P|I|1|187|119;269R|O|1|107|372;269S|O|1|198|48;269S|O|2|198|48;269S|I|1|48|198;269S|I|2|48|198;269X|O|1|201|106;269X|I|1|106|201;270|O|1|381|240;270|O|2|381|219;270|I|1|240|381;270A|O|1|222|42;270A|I|1|42|222;270B|O|1|222|80;270B|O|2|222|382;270B|I|1|80|222;270B|I|2|383|222;270B|I|3|80|222;270C|O|1|384|42;270C|I|1|42|384;270D|O|1|384|383;270D|I|1|55|384;270E|O|1|42|384;270P|O|1|222|39;270R|O|1|107|384;270S|O|1|42|384;271|O|1|206|106;271|I|1|106|206;271|I|2|106|206;271A|O|1|213|42;271A|I|1|42|213;271B|O|1|206|106;271B|I|1|106|206;271P|O|1|227|385;271R|O|1|107|180;271S|O|1|49|180;271X|O|1|106|206;272A|O|1|270|386;272A|O|2|270|387;272A|O|3|254|270;272A|O|4|270|386;272E|O|1|180|69;272E|I|1|69|180;272K|O|1|270|388;272P|O|1|206|109;272P|O|2|213|109;272P|I|1|109|206;272P|I|2|109|213;272S|O|1|44|133;272S|I|1|133|44;272X|O|1|186|138;272X|I|1|138|186;273|O|1|203|389;273A|O|1|248|390;273A|O|2|248|390;273A|O|3|248|390;273A|O|4|203|248;273B|O|1|205|219;273B|I|1|219|205;273C|O|1|227|85;273D|O|1|222|390;273D|O|2|222|390;273P|O|1|180|85;273S|O|1|391|224;273S|I|1|224|203;274|O|1|240|122;274P|O|1|122|211;274P|I|1|211|122;274X|O|1|48|186;275R|O|1|176|392;275R|I|1|392|176;275X|O|1|209|14;275X|I|1|14|209;276|O|1|378|222;276|I|1|222|378;276A|O|1|372|240;276A|O|2|393|240;276A|I|1|240|372;276B|O|1|379|247;276B|I|1|247|379;276C|O|1|200|368;276C|I|1|368|200;276P|O|1|200|222;276P|I|1|222|200;277A|O|1|239|129;277A|I|1|129|239;277B|O|1|394|129;277B|I|1|129|394;277E|O|1|369|129;277E|O|2|369|129;277E|I|1|129|369;277P|O|1|369|129;277P|I|1|129|369;277X|O|1|384|129;277X|O|2|384|129;277X|O|3|203|129;277X|I|1|129|384;278A|O|1|241|95;278A|I|1|95|241;278K|O|1|384|389;278K|O|2|384|395;278K|O|3|384|396;278P|O|1|240|95;278X|O|1|222|95;278X|I|1|95|222;279A|O|1|384|139;279B|O|1|384|109;279X|O|1|384|139;279X|I|1|139|384;280X|O|1|253|42;280X|O|2|275|42;280X|I|1|42|253;281|O|1|141|397;281A|O|1|154|39;281A|I|1|39|154;281B|O|1|114|42;281E|O|1|398|154;281X|O|1|135|42;282|O|1|259|399;283|O|1|259|400;284|O|1|259|401;285|O|1|147|258;285A|O|1|147|402;285A|I|1|403|404;285A|I|2|403|147;286A|O|1|266|405;286C|O|1|268|53;286C|I|1|53|268;286D|O|1|265|383;286D|I|1|55|265;286P|O|1|406|6;286X|O|1|143|407;286X|O|2|143|407;287|O|1|270|408;287|I|1|408|270;287D|O|1|49|264;287P|O|1|144|111;287X|O|1|144|409;288|O|1|410|258;288A|O|1|144|411;288B|O|1|144|147;288B|I|1|147|144;288C|O|1|144|143;288D|O|1|255|144;289K|O|1|270|412;289K|O|2|260|270;289R|O|1|292|259;289R|I|1|259|292;290|O|1|296|85;290|I|1|85|296;290A|O|1|279|85;290A|O|2|47|85;290A|I|1|85|279;290E|O|1|150|85;290E|I|1|85|150;290X|O|1|297|85;290X|O|2|413|85;290X|O|3|297|85;290X|I|1|85|297;290X|I|2|85|297;291P|O|1|286|414;292P|O|1|289|288;293S|O|1|415|5;293S|I|1|5|415;296A|O|1|416|295;296C|O|1|416|417;296C|I|1|417|416;296D|O|1|416|39;296D|I|1|39|416;296M|O|1|293|282;296M|I|1|282|293;296M|I|2|418|293;296P|O|1|416|340;296P|I|1|340|416;297|O|1|284|14;297|I|1|14|284;297P|O|1|296|14;298|O|1|282|419;298E|O|1|296|420;298F|O|1|296|420;298X|O|1|296|5;298X|I|1|5|296;299X|O|1|259|289;299X|I|1|289|259;299X|I|2|289|259;302|O|1|11|421;302A|O|1|11|422;307|O|1|186|423;307|O|3|186|421;307|I|1|423|186;307A|O|1|424|421;307D|O|1|425|426;307D|I|1|426|425;307P|O|1|427|428;307P|O|2|213|428;307P|I|1|428|427;307P|I|2|428|213;331|O|1|346|125;331|I|1|125|346;331S|O|1|346|85;331S|I|1|85|346;373|O|1|384|429;373|I|1|429|384;600|O|1|54|430;600|I|1|430|54;600X|O|1|54|430;600X|I|1|430|54;601|O|1|56|431;601|I|1|431|56;601P|O|1|56|421;601P|O|2|432|421;601P|I|1|421|56;603|O|1|68|423;603|O|2|68|433;603|I|1|423|68;603A|O|1|68|434;603A|I|1|430|68;603P|O|1|423|68;603S|O|1|68|435;606|O|1|436|308;606|O|4|436|308;606|I|1|308|436;606A|O|1|436|437;606A|I|1|437|436;606X|O|1|226|308;606X|O|2|77|308;606X|O|3|77|308;606X|I|1|308|226;613|O|1|438|304;613|I|1|304|438;613A|O|1|439|440;613A|I|1|440|439;619|O|1|81|316;619|I|1|316|81;619P|O|1|81|316;619X|O|1|81|316;619X|I|1|316|81;621|O|1|117|429;621|I|1|429|117;641|O|1|21|316;641|I|1|316|21;671|O|1|44|441;671|I|1|441|44;671X|O|1|441|44;673|O|1|222|429;673|I|1|429|222;673A|O|1|222|430;673A|I|1|429|222;673P|O|1|222|430;678|O|1|222|442;678|I|1|442|222;680|O|1|268|431;680|O|3|268|431;680|I|1|431|268;680B|O|1|260|431;680P|O|1|122|431;680X|O|1|122|316;680X|I|1|316|122;681|O|1|429|265;681|I|1|265|429;681P|O|1|135|421;681P|I|1|421|135;690|O|1|293|443;690|O|2|293|443;690|I|1|443|293;690P|O|1|293|443;690S|O|1|444|443;690S|I|1|443|445;848|O|1|446|90;868|O|1|157|446;868|I|1|446|157;869|O|1|446|198;872|O|1|446|186;872X|O|1|446|186;887|O|1|446|69;888|O|1|446|263;889|O|1|446|68;891|O|1|446|9;893|O|1|446|293;900|O|1|254|447;900|I|1|447|254;900|I|2|447|254;900X|O|1|254|447;904|O|1|31|318;904|I|1|318|31;905|O|1|31|448;905|I|1|448|31;905A|O|1|448|31;905P|O|1|31|449;907C|O|1|213|447;907C|I|1|450|213;914|O|1|51|428;914|I|1|428|51;914P|O|1|51|428;914X|O|1|51|428;917|O|1|451|452;917|I|1|452|453;918|O|1|454|452;918|I|1|452|454;934|O|1|99|455;934|I|1|455|99;934A|O|1|83|455;934A|I|1|455|83;935|O|1|88|455;935|O|2|102|455;935|I|1|455|88;936|O|1|92|456;936|I|1|456|108;936A|O|1|92|456;936A|I|1|456|104;945|O|1|237|457;945|I|1|457|237;948|O|1|123|428;948|I|1|428|123;948A|O|1|123|428;948B|O|1|458|428;948E|O|1|139|309;948E|I|1|309|139;948P|O|1|123|428;948X|O|1|130|428;960|O|1|163|448;960|I|1|448|163;960A|O|1|459|460;960B|O|1|461|163;960B|I|1|163|461;960C|O|1|460|462;960C|I|1|463|464;960P|O|1|185|462;960P|I|1|463|465;960S|O|1|460|462;960S|I|1|463|460;960X|O|1|185|461;960X|I|1|461|465;961|O|1|160|447;961|O|3|160|447;961|I|1|447|160;961|I|3|447|160;961P|O|1|162|462;961S|O|1|162|462;961S|O|2|162|462;968|O|1|159|428;968|O|2|195|428;968|I|1|428|159;968|I|3|466|159;968A|O|1|159|428;968X|O|1|199|461;968X|I|1|461|199;978|O|1|203|448;978|I|1|448|203;978A|O|1|384|448;978A|I|1|448|384;978B|O|1|467|448;980A|O|1|114|455;980X|O|1|122|455;980X|O|2|408|455;980X|I|1|431|122;980X|I|2|431|408;981P|O|1|135|455;981P|I|1|431|135;982X|O|1|215|455;982X|O|2|144|455;982X|I|1|431|215;985|O|1|468|452;985|I|1|431|140;985A|O|1|468|452;985B|O|1|469|452;A30|O|1|104|470;A30|O|2|104|470;A30|I|1|470|104;A30|I|2|470|104;A31|O|1|95|470;A31|O|3|95|470;A31|I|1|470|95;A31|I|2|470|95;A32|O|1|87|470;A32|I|1|470|87;A32|I|2|470|87;A33|O|1|175|470;A33|O|2|175|470;A33|I|1|470|175;A33|I|3|470|175;A33X|O|1|460|470;A33X|O|2|460|470;A33X|I|1|470|460;A33X|I|2|471|460;A34|O|1|185|470;A34|O|2|472|470;A34|O|3|185|470;A34|O|4|472|470;A34|I|1|470|185;A34|I|2|470|185;A36|O|1|181|470;A36|O|2|181|470;A36|O|3|181|470;A36|I|1|470|181;A36|I|3|470|181;A37|O|1|374|470;A37|O|2|374|470;A37|I|1|470|374;A37|I|2|470|374;A38|O|1|83|470;A38|I|1|470|83;A41|O|1|114|470;A41|O|3|114|470;A41|I|1|470|114;A41|I|3|470|114;A41P|O|1|122|470;A41P|O|3|408|470;A41P|I|1|470|122;A41P|I|2|470|122;A41P|I|3|470|408;A42|O|1|257|470;A42|I|1|470|257;A43|O|1|384|470;A43|O|2|384|470;A43|I|1|470|384;A43P|O|1|384|470;A43P|O|3|241|470;A43P|I|1|470|384;A43P|I|2|470|384;A43P|I|3|470|241;A46|O|1|473|470;A46|I|1|470|473;A47X|O|1|180|470;A47X|O|2|180|470;A47X|O|3|180|470;A47X|I|1|470|180;A47X|I|2|470|180;A47X|I|3|470|180;A47X|I|4|470|180;B1|O|1|378|474;B1|O|2|377|474;B1|O|6|378|474;B1|I|1|474|378;B1|I|2|474|377;B10|O|1|167|475;B10|O|2|139|475;B10|O|4|167|475;B10|I|1|475|167;B11|O|1|379|475;B11|O|3|476|475;B11|O|6|379|475;B11|I|1|475|379;B11|I|4|475|477;B9|O|1|171|478;B9|O|2|479|478;B9|O|3|171|478;B9|I|1|478|171;B9|I|2|478|480;B9A|O|1|159|478;B9A|I|1|478|159;E31|O|1|96|481;E31|I|1|481|96;E32|O|1|120|482;E32|O|2|120|482;E32|I|1|482|120;E32|I|2|482|120;E32A|O|1|120|483;E32A|O|4|120|483;E32A|I|1|483|120;E32A|I|2|483|120;E33|O|1|157|484;E33|I|1|484|157;E33P|O|1|173|484;E33P|O|2|485|484;E33P|I|1|484|173;E36|O|1|238|484;E36|I|1|484|238;E36A|O|1|199|481;E36A|I|1|481|199;E36C|O|1|199|486;E36C|I|1|486|199;E36P|O|1|182|482;E36P|I|1|482|182;E36S|O|1|487|484;E36S|I|1|484|487;E37|O|1|198|484;E37|O|2|198|484;E37|O|3|488|484;E37|I|1|484|198;E37C|O|1|198|486;E37C|O|2|489|486;E37C|I|1|486|198;E41|O|1|424|482;E41|I|1|482|424;E42|O|1|354|484;E42|I|1|484|354;E42C|O|1|354|486;E42C|I|1|486|354;E42P|O|1|371|481;E42P|I|1|481|371;E43|O|1|203|490;E43|I|1|483|203;HK1|O|1|1|491;HK1|O|2|1|492;N3D|O|1|16|13;N3D|I|1|13|16;N118|O|1|322|308;N118|I|1|308|322;N121|O|1|316|32;N121|I|1|32|316;N122|O|1|5|304;N122|I|1|304|5;N170|O|1|259|326;N170|I|1|326|259;N171|O|1|31|493;N171|I|1|493|31;N182|O|1|154|316;N182|I|1|316|154;N213|O|1|42|439;N214|O|1|64|5;N216|O|1|64|49;N216|I|1|49|64;N237|O|1|5|494;N241|O|1|49|130;N241|I|1|130|49;N243|O|1|139|132;N252|O|1|5|367;N260|O|1|166|5;N260|I|1|5|166;N269|O|1|378|5;N269|I|1|5|378;N271|O|1|206|49;N271|I|1|49|206;N272|O|1|270|386;N281|O|1|264|49;N281|I|1|49|264;N283|O|1|42|257;N287|O|1|42|122;N290|O|1|85|297;N290|I|1|297|85;N293|O|1|416|69;N293|I|1|69|416;N30|O|1|495|496;N30|I|1|496|495;N307|O|1|497|421;N307|I|1|316|497;N31|O|1|96|484;N31|I|1|484|96;N36|O|1|125|103;N368|O|1|159|316;N368|I|1|316|159;N368|I|2|316|159;N373|O|1|384|316;N373|I|1|316|384;N39|O|1|125|115;N41X|O|1|49|130;N42|O|1|135|498;N42|I|1|498|135;N42A|O|1|384|498;N42A|I|1|498|384;N43|O|1|125|130;N600|O|1|430|54;N603|O|1|423|68;N619|O|1|81|316;N619|I|1|316|81;N64|O|1|484|481;N64P|O|1|176|179;N680|O|1|264|316;N680|I|1|316|264;N691|O|1|499|316;N691|I|1|316|499;N78|O|1|222|239;N78|I|1|239|222;N960|O|1|163|448;N960|I|1|448|163;NA30|O|1|104|500;NA30|I|1|500|104;NA31|O|1|95|500;NA31|I|1|500|95;NA32|O|1|87|500;NA32|I|1|500|87;NA33|O|1|471|460;NA33|I|1|460|471;NA36|O|1|471|181;NA36|I|1|181|471;NA37|O|1|198|471;NA37|I|1|471|198;NA40|O|1|122|500;NA40|I|1|500|122;NA41|O|1|144|500;NA41|I|1|500|144;NA43|O|1|384|500;NA43|I|1|500|384;NA47|O|1|180|500;NA47|I|1|500|180;NA52|O|1|471|501;NA52|I|1|501|471;NB73|O|1|259|475;NB73|I|1|475|259;P960|O|1|502|448;P960|I|1|448|502;P968|O|1|159|428;P968|O|2|374|428;P968|I|1|428|159;PB1|O|1|503|222;PB1|O|2|503|222;PB1|I|1|222|503;PB1|I|2|222|503;PB2|O|1|503|504;PB2|O|2|503|505;PB2|I|1|504|503;PB2|I|2|505|503;PB3|O|1|504|506;PB3|O|2|504|506;PB3|I|1|506|504;PB3|I|2|506|504;PB4|O|1|504|158;PB4|O|2|504|158;PB4|I|1|158|504;PB4|I|2|158|504;PB5|O|1|504|507;PB5|I|1|507|504;PN10|O|1|508|509;PN11|O|1|158|510;PN12|O|1|511|509;PN7|O|1|512|513;PN8|O|1|498|509;PN9|O|1|514|515;R33|O|1|516|171;R33|O|2|516|171;R33|I|1|171|516;R33|I|2|171|516;R42|O|1|516|141;R42|I|1|141|516;R8|O|1|516|517;R8|O|2|516|517;R8|O|3|516|517;S1|O|1|498|518;S64|O|1|481|518;S64C|O|1|481|519;S64C|O|3|520|481;S64P|O|1|521|522;S64P|O|2|521|522;S64X|O|1|523|518;S64X|O|3|523|518;SP1|O|1|524|296;SP10|O|1|524|316;SP3|O|1|524|151;SP5A|O|1|524|166;SP6|O|1|524|372;SP7|O|1|524|222;T270|O|1|368|42;T270|I|1|42|368;T277|O|1|222|129;T277|I|1|129|222;T74|O|1|179|48;T74|I|1|48|179;T80|O|1|140|226;T80|O|2|143|226;W2|O|1|106|79;W2|O|2|106|525;W2|O|3|526|106;W3|O|1|222|106;W3|I|1|106|222;W4|O|1|106|527;X1|O|1|498|528;X1|I|1|528|498;X33|O|1|482|529;X36|O|1|482|181;X40|O|1|528|122;X42C|O|1|128|64;X42C|O|2|530|64;X42C|O|5|128|64;X42C|O|6|128|64;X42C|I|1|64|128;X42C|I|2|64|128;X42P|O|1|139|129;X43|O|1|528|384;X47|O|1|482|206;X6C|O|1|5|45;X6C|I|1|45|5;X89D|O|1|118|48;X89D|O|2|118|48;X89D|I|1|48|118";
+var ROUTE_INDEX_CTB = "1|531|532;10|299|533;101|299|534;101R|303|534;101X|299|534;102|304|5;102P|304|5;102R|303|5;103|306|535;104|299|536;104R|513|414;106|537|8;106A|8|538;106P|537|8;107|539|226;107P|540|311;109|531|541;11|513|542;110|304|543;111|531|544;111P|545|531;112|546|547;113|548|65;115|531|9;115P|40|531;116|549|550;117|551|552;118|537|553;118P|537|553;118R|554|414;12|555|556;12A|557|558;12M|557|559;13|557|560;14|561|562;15|459|563;15B|564|563;15C|565|566;170|567|263;171|327|31;171A|328|31;171P|327|31;18|568|569;182|531|570;182X|531|570;18P|548|568;18R|565|440;18X|304|548;19P|304|532;1M|448|571;1P|572|459;2|561|531;20|573|574;20A|575|576;20R|27|577;20X|27|578;22|27|579;22D|580|581;22M|27|582;22R|583|27;22S|584|585;22X|586|580;23|533|306;23B|312|587;23X|306|588;25|589|312;25A|448|312;26|590|591;260|592|593;27|533|312;2A|594|448;2X|561|448;302|595|421;302A|595|596;307|186|597;307A|424|421;307D|425|554;307P|598|599;30X|311|600;33X|311|304;347|601|602;37A|603|459;37B|603|604;37X|603|604;38|603|533;382|605|118;388|606|607;389|304|607;38S|603|608;3A|609|610;4|611|459;40|612|448;40M|612|448;40P|612|613;41A|567|533;42|614|533;42C|311|533;43R|615|299;47P|299|616;48|617|612;49X|618|311;4S|592|616;4X|614|592;50|619|620;50M|621|171;50R|622|619;511|623|513;55|619|48;56|624|625;56A|624|626;580|627|411;581|627|628;582|629|630;586|631|632;587|633|634;589|627|635;592|327|636;595|327|637;5B|638|639;5X|299|640;6|592|593;601|641|642;601P|642|421;606|537|643;606A|643|594;606X|537|226;608|644|304;608P|537|645;619|531|646;619P|646|531;619X|646|531;61R|647|129;621|117|648;629|609|649;629M|650|651;63|533|593;641|531|652;65|533|593;671|653|44;671X|653|44;678|222|654;679|655|648;680|641|656;680B|657|641;680P|658|641;680X|531|658;681|648|265;681P|659|421;682|605|658;682A|265|605;682B|660|605;682P|122|605;690|592|661;690P|661|592;690S|592|662;694|663|413;694S|663|664;6A|592|665;6X|592|593;7|666|513;70|667|592;701|668|414;701A|669|414;701S|668|414;702|668|579;702A|669|536;702B|670|669;702S|547|671;70P|672|592;71|616|673;71P|674|513;72|539|636;720|561|675;720A|561|676;720P|677|678;720X|561|430;722|594|513;72A|674|636;73|679|593;73P|674|311;73S|593|680;75|674|592;76|681|682;77|683|304;770|683|618;77X|539|588;78|616|539;780|605|513;780P|684|513;788|537|531;789|537|685;78C|655|686;78P|655|288;78X|655|686;79|687|688;790|689|634;792M|690|289;793|150|691;795|692|574;795X|693|694;796P|690|61;796R|622|695;796S|690|30;796X|695|696;797|697|645;798|413|698;798A|661|263;798P|150|699;798X|150|698;79P|655|700;79X|655|701;8|440|448;81|702|590;81A|702|590;82|537|533;82S|537|703;82X|537|704;85|537|705;85A|304|312;85P|537|312;88R|647|459;88X|537|548;8H|605|706;8P|537|448;8X|537|532;9|304|707;90|493|592;904|548|31;905|448|31;905A|448|31;905P|31|708;907C|709|710;90B|327|641;90C|711|712;91|493|513;914|598|51;914P|51|598;914X|51|598;91A|493|614;93|713|613;930|714|448;930A|85|448;930B|715|636;930X|716|636;933|85|588;93A|328|613;93C|717|718;948|719|598;948A|720|598;948B|721|598;948E|139|538;948P|720|598;948X|722|598;94A|567|328;950|619|448;952|723|724;952C|156|538;952P|723|636;955|619|588;95C|725|603;95P|683|493;962|726|636;962A|727|604;962C|726|538;962G|636|727;962P|726|636;962X|726|636;967|728|601;967N|636|728;967X|728|729;969|198|636;969B|198|452;969C|730|538;969N|198|636;969P|198|636;969X|198|731;97|328|592;970|311|547;970X|732|733;971|734|51;971R|735|414;973|543|593;976S|636|736;979|655|648;98|328|737;980A|114|452;980X|738|452;981P|659|452;982C|114|588;982X|570|452;985|739|463;985A|739|463;985B|469|463;986|266|588;987|588|740;989|741|588;99|327|304;99X|327|588;9C|304|742;A10|653|743;A11|533|743;A12|537|743;A17|744|743;A20|315|743;A21|49|743;A22|129|743;A23|595|743;A25|745|743;A25S|524|743;A26|64|743;A28|695|743;A28X|690|743;A29|746|743;B13|475|537;B13S|459|475;B14|475|747;B15|475|748;B3|166|749;B3A|750|749;B3M|749|171;B3X|751|749;B5|500|752;B7|753|754;B7X|219|755;B8|756|757;E11|598|482;E11A|598|758;E11B|598|759;E11S|759|598;E18|760|533;E21|761|482;E21A|762|763;E21B|762|763;E21C|761|486;E21D|761|764;E21X|759|49;E22|765|482;E22A|661|482;E22C|413|486;E22P|64|482;E22S|759|746;E22X|64|482;E23|766|767;E23A|766|768;E28|760|150;H0|609|769;H1|770|771;H2|772|269;H20|27|269;H2K|772|773;H3|774|775;H4|776|777;N11|531|767;N118|537|553;N121|531|32;N122|304|5;N170|567|259;N171|493|31;N182|531|778;N20|27|761;N21|779|767;N21A|779|780;N23|595|498;N26|64|498;N29|661|498;N307|421|497;N50|619|620;N619|531|646;N680|531|781;N691|531|782;N6X|592|593;N72|539|783;N796|695|784;N8|785|704;N8P|537|708;N8X|537|299;N90|327|531;N930|716|636;N952|723|636;N962|726|636;N969|198|636;NA10|653|786;NA11|533|786;NA12|440|786;NA20|52|786;NA21|786|787;NA29|746|786;NB3|166|749;NT3|788|788;ONPA|789|789;R11|516|533;R22|516|64;R8|516|790;S1|498|791;S52|763|486;S52A|792|486;S52P|763|793;S56|498|794;SP10|524|531;SP11|524|537;SP12|524|475;SP2|524|414;SP2A|524|269;SP5B|524|619;SP9|524|695;TCD4|795|796;X1|498|797;X15|609|563;X55|797|797;X8|532|537;X9|609|707;X962|601|726;X970|327|733";
+
+function embeddedRouteLists(){
+  var kmb = ROUTE_INDEX_KMB.split(";").map(function(row){
+    var f = row.split("|");
+    return {route:f[0], bound:f[1], st:f[2], orig:ROUTE_INDEX_TERMS[Number(f[3])], dest:ROUTE_INDEX_TERMS[Number(f[4])],
+            origEn:ROUTE_INDEX_TERMS_EN[Number(f[3])], destEn:ROUTE_INDEX_TERMS_EN[Number(f[4])]};
+  });
+  var ctb = ROUTE_INDEX_CTB.split(";").map(function(row){
+    var f = row.split("|");
+    return {route:f[0], orig:ROUTE_INDEX_TERMS[Number(f[1])], dest:ROUTE_INDEX_TERMS[Number(f[2])],
+            origEn:ROUTE_INDEX_TERMS_EN[Number(f[1])], destEn:ROUTE_INDEX_TERMS_EN[Number(f[2])]};
+  });
+  return {ts:0, kmb:kmb, ctb:ctb, source:"embedded"};
+}
+/* 路線清單：先用內嵌索引即刻搜尋到，再喺背景逐間營運商獨立更新；
+   一間失敗唔拖死另一間，失敗嗰間保留內嵌／舊 cache 結果。 */
+var routeLists = embeddedRouteLists();
+var routeListState = {KMB:"embedded", CTB:"embedded"}; /* embedded | live | error */
+var routeListsPromise = null, routeListAttempted = false;
+var routeListsError = false; /* 兩間都更新唔到先至係 true（搜尋仍然用內嵌索引） */
+(function(){
+  var cached = store.get("routes", null);
+  if (cached && cached.v === 2 && cached.kmb && cached.ctb && Date.now() - cached.ts < LIST_TTL_MS){
+    routeLists = cached; routeListState = {KMB:"live", CTB:"live"};
+  }
+})();
+function refreshOneRouteList(co){
+  var url = co === "KMB" ? KMB_BASE + "route/" : CTB_BASE + "route/CTB";
+  return fetchJSON(url).then(function(r){
+    var rows = (r.data || []).map(function(x){
+      return co === "KMB"
+        ? {route:x.route, bound:x.bound, st:String(x.service_type), orig:x.orig_tc, dest:x.dest_tc, origEn:x.orig_en, destEn:x.dest_en}
+        : {route:x.route, orig:x.orig_tc, dest:x.dest_tc, origEn:x.orig_en, destEn:x.dest_en};
+    });
+    if (!rows.length) throw new Error("empty route list");
+    if (co === "KMB") routeLists.kmb = rows; else routeLists.ctb = rows;
+    routeLists.ts = Date.now(); routeLists.source = "live"; routeLists.v = 2;
+    routeListState[co] = "live";
+    store.set("routes", routeLists);
+  }).catch(function(){
+    if (routeListState[co] !== "live") routeListState[co] = "error";
+  });
+}
+function loadRouteLists(force){
+  if (routeListsPromise && !force) return routeListsPromise;
+  if (!force && (routeListAttempted ||
+      (routeListState.KMB === "live" && routeListState.CTB === "live")))
+    return Promise.resolve(routeLists);
+  routeListAttempted = true;
+  routeListsPromise = Promise.all([refreshOneRouteList("KMB"), refreshOneRouteList("CTB")])
+    .then(function(){
+      routeListsPromise = null;
+      routeListsError = routeListState.KMB === "error" && routeListState.CTB === "error";
+      return routeLists;
+    });
+  return routeListsPromise;
+}
+/* 直接查單一路線（清單未更新／索引未有嘅新路線 fallback）。
+   未知路線兩間都回 HTTP 200 但 data 為空，要檢查 data.route。 */
+var directMeta = {};    /* "KMB:80" -> meta（同 routeMeta 格式） */
+var directChecked = {}; /* query -> "pending" | "done" */
+function lookupDirectRoute(co, route){
+  if (co === "CTB"){
+    return fetchJSON(CTB_BASE + "route/CTB/" + encodeURIComponent(route)).then(function(r){
+      var d = r.data || {};
+      if (!d.route) return null;
+      return {bounds:{O:{orig:d.orig_tc, dest:d.dest_tc, origEn:d.orig_en, destEn:d.dest_en},
+                      I:{orig:d.dest_tc, dest:d.orig_tc, origEn:d.dest_en, destEn:d.orig_en}}, serviceTypes:["1"]};
+    }).catch(function(){ return null; });
+  }
+  return Promise.all(["outbound","inbound"].map(function(dir){
+    return fetchJSON(KMB_BASE + "route/" + encodeURIComponent(route) + "/" + dir + "/1")
+      .then(function(r){ return r.data || {}; }).catch(function(){ return {}; });
+  })).then(function(ds){
+    var bounds = {};
+    ds.forEach(function(d){ if (d.route) bounds[d.bound] = {orig:d.orig_tc, dest:d.dest_tc, origEn:d.orig_en, destEn:d.dest_en}; });
+    if (!Object.keys(bounds).length) return null;
+    return {bounds:bounds, serviceTypes:["1"]};
+  });
+}
+function maybeDirectLookup(q){
+  if (!/^[A-Z0-9]{1,6}$/.test(q) || directChecked[q]) return;
+  var need = [];
+  ["KMB","CTB"].forEach(function(co){
+    var list = co === "KMB" ? routeLists.kmb : routeLists.ctb;
+    if (!list.some(function(r){ return r.route === q; }) && !directMeta[co + ":" + q]) need.push(co);
+  });
+  if (!need.length){ directChecked[q] = "done"; return; }
+  directChecked[q] = "pending";
+  Promise.all(need.map(function(co){
+    return lookupDirectRoute(co, q).then(function(meta){
+      if (meta) directMeta[co + ":" + q] = meta;
+    });
+  })).then(function(){
+    directChecked[q] = "done";
+    if (state.query.trim().toUpperCase() === q) render();
+  });
+}
+function liveFetchHint(){ return t("liveHint"); }
+
+/* 車站名稱 cache（九巴同城巴都要逐站攞） */
+var stopNames = store.get("stopNames", {});
+var stopNameSaveTimer = null;
+function saveStopNames(){
+  clearTimeout(stopNameSaveTimer);
+  stopNameSaveTimer = setTimeout(function(){
+    var keys = Object.keys(stopNames);
+    if (keys.length > 5000){ /* 太多就清走一半舊嘅，避免爆 localStorage */
+      keys.slice(0, keys.length - 3000).forEach(function(k){ delete stopNames[k]; });
+    }
+    store.set("stopNames", stopNames);
+  }, 800);
+}
+var stopCoordFailed = {}; /* 本次開啟攞唔到座標嘅站，唔好重複 fetch */
+function fetchStopName(co, stopId){
+  var key = co + ":" + stopId;
+  var existing = stopNames[key];
+  if (existing && existing.lat != null) return Promise.resolve(existing);
+  var url = co === "KMB" ? KMB_BASE + "stop/" + encodeURIComponent(stopId)
+                         : CTB_BASE + "stop/" + encodeURIComponent(stopId);
+  return fetchJSON(url).then(function(r){
+    var d = r.data || {};
+    var lat = parseFloat(d.lat), lng = parseFloat(d.long);
+    var name = {tc:d.name_tc || stopId, en:d.name_en || ""};
+    if (isFinite(lat) && isFinite(lng)){ name.lat = lat; name.lng = lng; }
+    else stopCoordFailed[key] = true;
+    stopNames[key] = name; saveStopNames();
+    return name;
+  }).catch(function(){
+    stopCoordFailed[key] = true;
+    return existing || {tc:"車站 " + stopId, en:"Stop " + stopId};
+  });
+}
+/* 分批載入站名（同時最多 6 個請求），逐個更新畫面 */
+function fillStopNames(co, stopIds){
+  var queue = stopIds.filter(function(id){
+    var n = stopNames[co + ":" + id];
+    return (!n || n.lat == null) && !stopCoordFailed[co + ":" + id];
+  });
+  stopIds.forEach(function(id){
+    var n = stopNames[co + ":" + id];
+    if (n) paintStopName(id, n);
+  });
+  var idx = 0;
+  function worker(){
+    if (idx >= queue.length) return Promise.resolve();
+    var id = queue[idx++];
+    return fetchStopName(co, id).then(function(n){
+      paintStopName(id, n);
+      if (typeof updateRouteMap === "function") updateRouteMap();
+      return worker();
+    });
+  }
+  var workers = [];
+  for (var i = 0; i < Math.min(6, queue.length); i++) workers.push(worker());
+  return Promise.all(workers);
+}
+function paintStopName(stopId, name){
+  $all('[data-stop-name="' + stopId + '"]').forEach(function(el){
+    el.innerHTML = stopNameHTML(name);
+  });
+}
+
+/* 沿途站序（cache） */
+/* 九巴 seq 係字串（"1"）、城巴係數字；載入時一律轉 Number，
+   之後 marker／selected／expandedStop／高亮／展開全部用數字嚴格比較。 */
+function normalizeRouteStops(raw){
+  return (raw || []).map(function(s){
+    return {seq:Number(s.seq), stop:s.stop};
+  }).sort(function(a,b){ return a.seq - b.seq; });
+}
+var routeStopCache = store.get("routeStops", {});
+function loadRouteStops(co, route, bound, st){
+  var key = [co, route, bound, st || "1"].join(":");
+  var hit = routeStopCache[key];
+  if (hit && Date.now() - hit.ts < LIST_TTL_MS){
+    /* 舊 cache 可能存咗字串 seq，讀出時都要統一轉數字並寫返 */
+    hit.stops = normalizeRouteStops(hit.stops);
+    store.set("routeStops", routeStopCache);
+    return Promise.resolve(hit.stops);
+  }
+  var dirWord = bound === "I" ? "inbound" : "outbound";
+  var url = co === "KMB"
+    ? KMB_BASE + "route-stop/" + encodeURIComponent(route) + "/" + dirWord + "/" + encodeURIComponent(st || "1")
+    : CTB_BASE + "route-stop/CTB/" + encodeURIComponent(route) + "/" + dirWord;
+  return fetchJSON(url).then(function(r){
+    var stops = normalizeRouteStops(r.data);
+    routeStopCache[key] = {ts:Date.now(), stops:stops};
+    var keys = Object.keys(routeStopCache);
+    if (keys.length > 80){
+      keys.sort(function(a,b){ return routeStopCache[a].ts - routeStopCache[b].ts; })
+          .slice(0, keys.length - 60)
+          .forEach(function(k){ delete routeStopCache[k]; });
+    }
+    store.set("routeStops", routeStopCache);
+    return stops;
+  });
+}
+
+/* ============ ETA 數據層（保留舊數據、失敗唔清空） ============ */
+var etaStore = {}; /* key -> {data, ts, error} */
+var lastUpdatedTs = 0;
+function markUpdated(){
+  lastUpdatedTs = Date.now();
+  $("#lastUpdated").textContent = fmtClock(lastUpdatedTs);
+}
+function busEtaKey(f){ return ["bus", f.co, f.route, f.st || "1", f.stopId, f.bound, f.seq || ""].join(":"); }
+function mtrEtaKey(line, sta){ return "mtr:" + line + ":" + sta; }
+
+function fetchBusEta(f){
+  var url = f.co === "KMB"
+    ? KMB_BASE + "eta/" + encodeURIComponent(f.stopId) + "/" + encodeURIComponent(f.route) + "/" + encodeURIComponent(f.st || "1")
+    : CTB_BASE + "eta/CTB/" + encodeURIComponent(f.stopId) + "/" + encodeURIComponent(f.route);
+  return fetchJSON(url).then(function(r){
+    /* 同一個站會回埋反方向班次，要按 dir（同 seq）過濾，總站先唔會混亂 */
+    var list = (r.data || []).filter(function(e){
+      if (e.dir !== f.bound) return false;
+      if (f.seq && Number(e.seq) !== Number(f.seq)) return false;
+      return true;
+    }).sort(function(a,b){ return (a.eta_seq || 0) - (b.eta_seq || 0); })
+      .slice(0, 3)
+      .map(function(e){
+        return {ts:e.eta ? Date.parse(e.eta) : null, dest:e.dest_tc || f.dest || "",
+                destEn:e.dest_en || f.destEn || "", rmk:e.rmk_tc || "", rmkEn:e.rmk_en || ""};
+      });
+    return {kind:"bus", list:list};
+  });
+}
+function fetchMtrEta(line, sta){
+  if (Date.now() < mtrBackoffUntil){
+    var e = new Error("backoff"); e.backoff = true; return Promise.reject(e);
+  }
+  var url = MTR_BASE + "?line=" + encodeURIComponent(line) + "&sta=" + encodeURIComponent(sta) +
+            "&lang=" + (isEN() ? "EN" : "TC");
+  return fetchJSON(url).then(function(r){
+    mtrBackoffStep = 0;
+    var node = (r.data || {})[line + "-" + sta] || {};
+    function parse(arr){
+      return (arr || []).slice(0, 4).map(function(t){
+        return {
+          dest:t.dest, plat:t.plat,
+          ts:Date.parse(String(t.time).replace(" ", "T") + "+08:00"),
+          valid:t.valid
+        };
+      });
+    }
+    return {kind:"mtr", up:parse(node.UP), down:parse(node.DOWN),
+            isdelay:(r.isdelay === "Y" || node.isdelay === "Y")};
+  }).catch(function(err){
+    if (err && err.status === 429){ /* 港鐵限流：逐步退避 */
+      mtrBackoffStep = Math.min(mtrBackoffStep + 1, 4);
+      mtrBackoffUntil = Date.now() + 30000 * mtrBackoffStep;
+    }
+    throw err;
+  });
+}
+var etaInflight = {};
+function refreshEta(key, fetcher, force){
+  var cur = etaStore[key];
+  var ttl = key.indexOf("mtr:") === 0 ? MTR_REFRESH_MS : BUS_REFRESH_MS;
+  if (!force && cur && Date.now() - cur.ts < ttl) return Promise.resolve(cur);
+  if (etaInflight[key]) return etaInflight[key];
+  etaInflight[key] = fetcher().then(function(data){
+    etaStore[key] = {data:data, ts:Date.now(), error:null};
+    markUpdated(); showBanner("");
+    return etaStore[key];
+  }).catch(function(err){
+    var prev = etaStore[key];
+    etaStore[key] = {data:prev ? prev.data : null,
+                     ts:(prev && prev.data) ? prev.ts : Date.now(), error:err};
+    if (prev && prev.data) showBanner(t("networkStale"), "networkStale");
+    return etaStore[key];
+  }).then(function(v){ delete etaInflight[key]; return v; });
+  return etaInflight[key];
+}
+</script>
+<script>
+"use strict";
+/* ============ 狀態同收藏 ============ */
+var state = {
+  tab:"fav",
+  query:"",
+  busDetail:null,   /* {co, route, bound, st} */
+  mtrLine:null,     /* line code */
+  mtrDetail:null,   /* {line, sta} */
+  expandedStop:null /* seq */
+};
+var favourites = store.get("favourites", []);
+var recents = store.get("recents", []);
+
+function favKey(f){
+  return f.type === "mtr" ? "mtr:" + f.line + ":" + f.sta
+    : ["bus", f.co, f.route, f.st || "1", f.stopId, f.bound].join(":");
+}
+function isFav(f){ var k = favKey(f); return favourites.some(function(x){ return favKey(x) === k; }); }
+function toggleFav(f){
+  var k = favKey(f);
+  if (isFav(f)){
+    favourites = favourites.filter(function(x){ return favKey(x) !== k; });
+    toast(t("favRemoved"));
+  } else {
+    favourites.push(f);
+    toast(t("favAdded"));
+  }
+  store.set("favourites", favourites);
+  render();
+}
+function pushRecent(r){
+  var k = JSON.stringify(r);
+  recents = recents.filter(function(x){ return JSON.stringify(x) !== k; });
+  recents.unshift(r);
+  recents = recents.slice(0, 8);
+  store.set("recents", recents);
+}
+
+var STAR_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></svg>';
+var CHEV_SVG = '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+var BACK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
+
+function coBadge(co){
+  return co === "KMB"
+    ? '<span class="badge kmb">' + esc(t("kmbShort")) + "</span>"
+    : '<span class="badge ctb">' + esc(t("ctbShort")) + "</span>";
+}
+function favStopName(f){
+  var cached = stopNames[f.co + ":" + f.stopId];
+  return localized(f.stopName || (cached && cached.tc), f.stopNameEn || (cached && cached.en));
+}
+function favDest(f){
+  var en = f.destEn;
+  if (!en && typeof routeMeta === "function"){
+    var meta = routeMeta(f.co, f.route);
+    if (meta && meta.bounds[f.bound]) en = meta.bounds[f.bound].destEn;
+  }
+  return localized(f.dest, en);
+}
+function recentLabel(r){
+  if (r.kind === "bus") return r.route + " · " + coShortName(r.co);
+  if (r.kind === "mtr" && MTR_LINE[r.line]) return stationLabel(r.sta) + " · " + lineName(MTR_LINE[r.line]);
+  return r.label || "";
+}
+var favNameAttempted = {};
+function ensureFavNames(){
+  if (!isEN()) return;
+  favourites.forEach(function(f){
+    if (f.type === "mtr" || f.stopNameEn) return;
+    var k = favKey(f);
+    if (favNameAttempted[k]) return;
+    favNameAttempted[k] = true;
+    fetchStopName(f.co, f.stopId).then(function(n){
+      if (n && n.en && !f.stopNameEn){
+        f.stopNameEn = n.en; store.set("favourites", favourites);
+        if (state.tab === "fav" && !state.query) render();
+      }
+    });
+  });
+}
+function coColor(co){ return co === "KMB" ? "var(--kmb)" : "var(--ctb)"; }
+
+/* ============ ETA 面板渲染 ============ */
+function etaPanelHTML(key){
+  var cur = etaStore[key];
+  if (!cur || (!cur.data && !cur.error)) return '<div class="loading">' + esc(t("loadingEta")) + '</div>';
+  if (!cur.data){
+    return '<div class="panel-error">' + esc(t("etaError")) + esc(liveFetchHint()) +
+      '<button data-retry="' + esc(key) + '">' + esc(t("retry")) + "</button></div>";
+  }
+  var d = cur.data;
+  if (d.kind === "bus") return busEtaHTML(d.list);
+  return mtrEtaCompactHTML(d);
+}
+function busEtaHTML(list){
+  var withTime = list.filter(function(e){ return e.ts; });
+  if (!withTime.length) return '<div class="no-service">' + esc(t("noService")) + '</div>';
+  var first = withTime[0], lab = minLabel(first.ts);
+  var html = '<div class="eta-main"><span class="eta-first">' +
+    '<span class="eta-min' + (lab.soon ? " soon" : "") + '" data-ts="' + first.ts + '">' + lab.text + '</span>' +
+    (lab.unit ? '<span class="eta-unit">' + lab.unit + '</span>' : "") + "</span>" +
+    '<span class="eta-clock">' + esc(t("arrivesAt", {time:fmtClock(first.ts)})) + "</span>" +
+    (localized(first.rmk, first.rmkEn) ? '<span class="rmk">' + esc(localized(first.rmk, first.rmkEn)) + "</span>" : "") + "</div>";
+  if (withTime.length > 1){
+    html += '<div class="eta-next">' + withTime.slice(1).map(function(e){
+      var l = minLabel(e.ts);
+      return '<span class="eta-pill"><b data-ts="' + e.ts + '">' + l.text + "</b>" +
+        (l.unit ? " " + l.unit : "") + " · " + fmtClock(e.ts) +
+        (localized(e.rmk, e.rmkEn) ? " · " + esc(localized(e.rmk, e.rmkEn)) : "") + "</span>";
+    }).join("") + "</div>";
+  }
+  return html;
+}
+function dirHeading(trains){
+  var dests = [];
+  trains.forEach(function(t){
+    var n = staName(t.dest);
+    if (dests.indexOf(n) < 0) dests.push(n);
+  });
+  return dests.length ? t("to", {dest:dests.join(isEN() ? " / " : "／")}) : t("thisDirection");
+}
+function mtrEtaCompactHTML(d){
+  function row(trains){
+    if (!trains.length)
+      return '<div class="dir-row"><div class="dir-name">' + esc(t("thisDirection")) + '</div><div class="dir-etas"><span class="rest">' + esc(t("noService")) + "</span></div></div>";
+    var first = trains[0], lab = minLabel(first.ts);
+    var rest = trains.slice(1, 3).map(function(tr){
+      var l = minLabel(tr.ts);
+      return '<span data-ts="' + tr.ts + '">' + l.text + "</span>" + (l.unit ? " " + esc(t("minShort")) : "");
+    }).join(" · ");
+    return '<div class="dir-row"><div class="dir-name">' + esc(dirHeading(trains)) +
+      "<small>" + esc(t("platform", {n:first.plat})) + " · " + fmtClock(first.ts) + "</small></div>" +
+      '<div class="dir-etas"><span class="first' + (lab.soon ? " soon" : "") + '" data-ts="' + first.ts + '">' + lab.text + "</span>" +
+      (lab.unit ? '<span class="rest" data-min-unit="1">' + esc(t("minUnit")) + "</span>" : "") +
+      (rest ? '<span class="rest">| ' + rest + "</span>" : "") + "</div></div>";
+  }
+  return (d.isdelay ? '<div style="margin-bottom:6px"><span class="delay-tag">' + esc(t("delay")) + "</span></div>" : "") +
+    row(d.up) + row(d.down);
+}
+function paintEtaPanels(){
+  $all("[data-eta-panel]").forEach(function(el){
+    el.innerHTML = etaPanelHTML(el.getAttribute("data-eta-panel"));
+  });
+  if ($("#routeMap") || $("[data-map-toggle]")) initRouteMap();
+  bindRetryButtons();
+}
+function bindRetryButtons(){
+  $all("[data-retry]").forEach(function(btn){
+    btn.onclick = function(){ refreshVisible(true); };
+  });
+}
+
+/* 目前畫面需要邊啲 ETA */
+function visibleEtaJobs(){
+  var jobs = [];
+  if (state.query) return jobs;
+  if (state.tab === "fav"){
+    favourites.forEach(function(f){
+      if (f.type === "mtr") jobs.push({key:mtrEtaKey(f.line, f.sta), fetch:function(){ return fetchMtrEta(f.line, f.sta); }});
+      else jobs.push({key:busEtaKey(f), fetch:(function(ff){ return function(){ return fetchBusEta(ff); }; })(f)});
+    });
+  } else if (state.tab === "bus" && state.busDetail && state.expandedStop != null){
+    var d = state.busDetail;
+    var stop = (d.stops || []).filter(function(s){ return Number(s.seq) === Number(state.expandedStop); })[0];
+    if (stop){
+      var f = {co:d.co, route:d.route, bound:d.bound, st:d.st, stopId:stop.stop, seq:stop.seq, dest:d.dest, destEn:d.destEn};
+      jobs.push({key:busEtaKey(f), fetch:function(){ return fetchBusEta(f); }});
+    }
+  } else if (state.tab === "mtr" && state.mtrDetail){
+    var m = state.mtrDetail;
+    jobs.push({key:mtrEtaKey(m.line, m.sta), fetch:function(){ return fetchMtrEta(m.line, m.sta); }});
+  }
+  return jobs;
+}
+var refreshing = false;
+function refreshVisible(force){
+  var jobs = visibleEtaJobs();
+  if (!jobs.length) return Promise.resolve();
+  if (refreshing && !force) return Promise.resolve();
+  refreshing = true;
+  var btn = $("#refreshBtn"); btn.classList.add("spinning");
+  var mtrKey = state.mtrDetail ? mtrEtaKey(state.mtrDetail.line, state.mtrDetail.sta) : null;
+  var mtrEntryBefore = mtrKey ? etaStore[mtrKey] : null;
+  return Promise.all(jobs.map(function(j){ return refreshEta(j.key, j.fetch, force); }))
+    .then(function(){
+      paintEtaPanels();
+      /* 港鐵詳情頁唔係 panel，要成版重畫先見到新班次（數據有變先畫，避免循環） */
+      if (mtrKey && state.tab === "mtr" && state.mtrDetail && !state.query &&
+          etaStore[mtrKey] && etaStore[mtrKey] !== mtrEntryBefore) render();
+    })
+    .then(function(){ refreshing = false; btn.classList.remove("spinning"); });
+}
+
+/* ============ 收藏頁 ============ */
+function favCardHTML(f){
+  if (f.type === "mtr"){
+    var L = MTR_LINE[f.line];
+    return '<article class="card fav-card" style="--accent:' + L.color + '">' +
+      '<div class="fav-head"><div><span class="badge mtr" style="background:' + L.color + '">' + esc(lineName(L)) + "</span>" +
+      '<div class="fav-title" style="margin-top:5px">' + esc(stationLabel(f.sta)) + "</div></div>" +
+      '<button class="star-btn on" data-unfav="' + esc(favKey(f)) + '" aria-label="' + esc(t("unfavAria",{name:stationLabel(f.sta)})) + '">' + STAR_SVG + "</button></div>" +
+      '<div class="eta-panel" data-eta-panel="' + esc(mtrEtaKey(f.line, f.sta)) + '"></div></article>';
+  }
+  return '<article class="card fav-card" style="--accent:' + coColor(f.co) + '">' +
+    '<div class="fav-head"><div><span class="route-no">' + esc(f.route) + "</span> " + coBadge(f.co) +
+    '<div class="fav-title" style="margin-top:4px">' + esc(favStopName(f)) + "</div>" +
+    '<div class="fav-sub">' + esc(t("to",{dest:favDest(f)})) + "</div></div>" +
+    '<button class="star-btn on" data-unfav="' + esc(favKey(f)) + '" aria-label="' + esc(t("unfavAria",{name:f.route + " " + favStopName(f)})) + '">' + STAR_SVG + "</button></div>" +
+    '<div class="eta-panel" data-eta-panel="' + esc(busEtaKey(f)) + '"></div></article>';
+}
+function renderFav(){
+  ensureFavNames();
+  if (!favourites.length){
+    return '<h1 class="view-title">' + esc(t("favTitle")) + '</h1><p class="view-sub">' + esc(t("favSubEmpty")) + "</p>" +
+      '<div class="card empty"><div class="big">' + esc(t("favEmptyTitle")) + "</div>" +
+      "<p>" + esc(t("favEmptyBody")) + "</p>" +
+      '<div class="btn-row"><button class="btn" data-goto="bus">' + esc(t("searchBusRoutes")) + "</button>" +
+      '<button class="btn secondary" data-goto="mtr">' + esc(t("chooseMtrStation")) + "</button></div></div>" +
+      recentsHTML();
+  }
+  return '<h1 class="view-title">' + esc(t("favTitle")) + '</h1><p class="view-sub">' + esc(t("favSub")) + "</p>" +
+    '<div class="fav-grid">' + favourites.map(favCardHTML).join("") + "</div>";
+}
+function recentsHTML(){
+  if (!recents.length) return "";
+  return '<div class="section-label">' + esc(t("recent")) + '</div><div class="chip-row">' +
+    recents.map(function(r, i){
+      return '<button class="chip" data-recent="' + i + '">' + esc(recentLabel(r)) + "</button>";
+    }).join("") + "</div>";
+}
+</script>
+<script>
+"use strict";
+
+/* ============ 路線小地圖（OpenStreetMap 圖磚，自寫輕量 slippy map） ============ */
+/* 圖磚只按需要載入、用瀏覽器正常 cache，唔預先大量下載（跟 OSM 圖磚使用政策）。 */
+var routeMap = {key:"", zoom:11, centerLat:22.3193, centerLng:114.1694,
+  userMoved:false, selected:null, collapsed:false, coordsDone:false,
+  shownCount:0, totalCount:0, suppressClickUntil:0};
+function routeMapKey(d){ return [d.co, d.route, d.bound, d.st].join(":"); }
+function mapProject(lat, lng, zoom){
+  var size = 256 * Math.pow(2, zoom);
+  var sin = Math.sin(Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI / 180);
+  return {x:(lng + 180) / 360 * size,
+          y:(0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * size};
+}
+function mapUnproject(x, y, zoom){
+  var size = 256 * Math.pow(2, zoom);
+  var n = Math.PI - 2 * Math.PI * y / size;
+  return {lat:180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))),
+          lng:x / size * 360 - 180};
+}
+function routeMapPoints(d){
+  return (d.stops || []).map(function(s){
+    var info = stopNames[d.co + ":" + s.stop];
+    if (!info || info.lat == null || !isFinite(info.lat) || !isFinite(info.lng)) return null;
+    return {seq:Number(s.seq), stop:s.stop, lat:info.lat, lng:info.lng,
+            name:localized(info.tc, info.en), nameTc:info.tc || "", nameEn:info.en || ""};
+  }).filter(function(x){ return x; });
+}
+function fitRouteMap(el, pts){
+  var w = el.clientWidth || 320, h = el.clientHeight || 280;
+  if (pts.length === 1){
+    routeMap.zoom = 15; routeMap.centerLat = pts[0].lat; routeMap.centerLng = pts[0].lng; return;
+  }
+  var minX = 1e18, maxX = -1e18, minY = 1e18, maxY = -1e18;
+  pts.forEach(function(pt){
+    var q = mapProject(pt.lat, pt.lng, 0);
+    minX = Math.min(minX, q.x); maxX = Math.max(maxX, q.x);
+    minY = Math.min(minY, q.y); maxY = Math.max(maxY, q.y);
+  });
+  var scale = Math.min((w - 64) / Math.max(maxX - minX, 0.0001),
+                       (h - 64) / Math.max(maxY - minY, 0.0001));
+  routeMap.zoom = Math.max(10, Math.min(16, Math.floor(Math.log(scale) / Math.LN2)));
+  var c = mapUnproject((minX + maxX) / 2, (minY + maxY) / 2, 0);
+  routeMap.centerLat = c.lat; routeMap.centerLng = c.lng;
+}
+function routeMapHTML(d){
+  var destLabel = localized(d.dest, d.destEn);
+  var sub = d.stops ? esc(destLabel ? t("stopsTo", {n:d.stops.length, dest:destLabel})
+                                    : t("stopsCount", {n:d.stops.length}))
+                    : esc(t("alongRoute"));
+  var head = '<div class="route-map-head"><span class="route-map-title">' + esc(t("routeMap")) + "</span>" +
+    '<span class="route-map-sub">' + sub + '</span>' +
+    '<button class="map-toggle" data-map-toggle="1" aria-expanded="' + (!routeMap.collapsed) + '">' +
+    esc(routeMap.collapsed ? t("expandMap") : t("collapseMap")) + "</button></div>";
+  var body;
+  if (d.loading || !d.stops){
+    body = '<div class="route-map-loading"><div class="loading">' + esc(t("loadingStops")) + "</div></div>";
+  } else {
+    body = '<div class="route-map" id="routeMap" aria-label="' + esc(t("mapAria", {route:d.route})) + '">' +
+      '<div class="map-tiles"></div>' +
+      '<svg class="map-line" aria-hidden="true"></svg>' +
+      '<div class="map-markers"></div>' +
+      '<div class="map-info" id="mapInfo" hidden></div>' +
+      '<div class="map-controls">' +
+        '<button data-map-zoom="1" aria-label="' + esc(t("zoomIn")) + '">+</button>' +
+        '<button data-map-zoom="-1" aria-label="' + esc(t("zoomOut")) + '">−</button>' +
+        '<button class="map-fit" data-map-fit="1" aria-label="' + esc(t("fitAllAria")) + '">' + esc(t("fitAll")) + "</button>" +
+      "</div>" +
+      '<div class="map-status" id="mapStatus">' + esc(t("loadingStopPositions")) + "</div>" +
+      '<div class="map-attrib"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>' +
+      "</div>" +
+      '<div class="route-map-note"><span class="lg start">' + esc(t("startTag")) + "</span>" + esc(t("legendStart")) +
+      '　<span class="lg end">' + esc(t("endTag")) + "</span>" + esc(t("legendEnd")) +
+      '　<span class="lg selected">●</span>' + esc(t("legendSelected")) +
+      '　<span class="lg normal">●</span>' + esc(t("legendNormal")) + "<br>" + esc(t("mapNote")) + "</div>";
+  }
+  return '<section class="card route-map-card' + (routeMap.collapsed ? " collapsed" : "") + '">' + head + body + "</section>";
+}
+function isMapSelected(d, seq){
+  return routeMap.key === routeMapKey(d) && routeMap.selected === Number(seq);
+}
+function updateMapStatus(){
+  var el = $("#mapStatus"), mapEl = $("#routeMap");
+  if (!el || !mapEl) return;
+  var imgs = $all(".map-tiles img", mapEl);
+  var loaded = imgs.filter(function(i){ return i.dataset.state === "ok"; }).length;
+  var errored = imgs.filter(function(i){ return i.dataset.state === "err"; }).length;
+  var parts = [];
+  if (routeMap.totalCount && routeMap.shownCount < routeMap.totalCount)
+    parts.push(t(routeMap.coordsDone ? "shownStops" : "loadingShownStops",
+                 {shown:routeMap.shownCount, total:routeMap.totalCount}) +
+      (routeMap.coordsDone ? t("restNoCoords") : ""));
+  var tileFail = errored > 0 && loaded === 0;
+  if (tileFail)
+    parts.push(t("tileFail"));
+  el.textContent = parts.join(" ");
+  el.classList.toggle("warn", tileFail);
+}
+function drawRouteMap(el, d, pts){
+  var w = el.clientWidth || 320, h = el.clientHeight || 280;
+  var zoom = routeMap.zoom;
+  var center = mapProject(routeMap.centerLat, routeMap.centerLng, zoom);
+  var tlX = center.x - w / 2, tlY = center.y - h / 2;
+  el.classList.toggle("zoom-low", zoom <= 11);
+  /* 圖磚：重用已載入嘅 img，唔重複請求 */
+  var layer = $(".map-tiles", el);
+  var want = {};
+  var x0 = Math.floor(tlX / 256), x1 = Math.floor((tlX + w) / 256);
+  var y0 = Math.floor(tlY / 256), y1 = Math.floor((tlY + h) / 256);
+  var maxTile = Math.pow(2, zoom) - 1;
+  for (var tx = x0; tx <= x1; tx++) for (var ty = y0; ty <= y1; ty++){
+    if (ty < 0 || ty > maxTile) continue;
+    var wrappedX = ((tx % (maxTile + 1)) + maxTile + 1) % (maxTile + 1);
+    want[zoom + "/" + tx + "/" + ty] = {x:tx, y:ty, wx:wrappedX};
+  }
+  $all("img", layer).forEach(function(img){
+    if (!want[img.dataset.tile]) img.remove();
+  });
+  Object.keys(want).forEach(function(k){
+    var t = want[k];
+    var img = layer.querySelector('img[data-tile="' + k + '"]');
+    if (!img){
+      img = document.createElement("img");
+      img.alt = ""; img.draggable = false; img.dataset.tile = k; img.dataset.state = "loading";
+      img.onload = function(){ img.dataset.state = "ok"; updateMapStatus(); };
+      img.onerror = function(){ img.dataset.state = "err"; img.style.visibility = "hidden"; updateMapStatus(); };
+      img.src = "https://tile.openstreetmap.org/" + zoom + "/" + t.wx + "/" + t.y + ".png";
+      layer.appendChild(img);
+    }
+    img.style.left = (t.x * 256 - tlX) + "px";
+    img.style.top = (t.y * 256 - tlY) + "px";
+  });
+  /* 站與站直線連接 */
+  var lineColor = d.co === "KMB" ? "#d71920" : "#b97e00";
+  var pointsAttr = pts.map(function(pt){
+    var q = mapProject(pt.lat, pt.lng, zoom);
+    return (q.x - tlX).toFixed(1) + "," + (q.y - tlY).toFixed(1);
+  }).join(" ");
+  $(".map-line", el).innerHTML = pts.length > 1
+    ? '<polyline points="' + pointsAttr + '" fill="none" stroke="#ffffff" stroke-opacity="0.85" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>' +
+      '<polyline points="' + pointsAttr + '" fill="none" stroke="' + lineColor + '" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>'
+    : "";
+  /* markers */
+  var total = (d.stops || []).length;
+  var seqs = (d.stops || []).map(function(x){ return Number(x.seq); });
+  var minSeq = Math.min.apply(null, seqs), maxSeq = Math.max.apply(null, seqs);
+  $(".map-markers", el).innerHTML = pts.map(function(pt){
+    var q = mapProject(pt.lat, pt.lng, zoom);
+    var isStart = pt.seq === minSeq, isEnd = pt.seq === maxSeq && total > 1;
+    var label = isStart ? t("startTag") : (isEnd ? t("endTag") : pt.seq);
+    var cls = "map-marker" + (isStart ? " start" : "") + (isEnd ? " end" : "") +
+      (routeMap.selected === pt.seq ? " selected" : "");
+    var isSel = routeMap.selected === pt.seq;
+    return '<button class="' + cls + '" data-map-stop="' + pt.seq + '" aria-pressed="' + isSel + '" style="left:' +
+      (q.x - tlX).toFixed(1) + "px;top:" + (q.y - tlY).toFixed(1) + 'px" aria-label="' +
+      esc(t("stopSeq", {seq:pt.seq}) + " " + pt.name +
+          (isStart ? " (" + t("legendStart") + ")" : isEnd ? " (" + t("legendEnd") + ")" : "") +
+          (isSel ? " (" + t("legendSelected") + ")" : "")) + '">' +
+      '<span class="dot">' + label + "</span></button>";
+  }).join("");
+  /* 已揀站資訊 */
+  var info = $("#mapInfo", el);
+  var sel = pts.filter(function(pt){ return pt.seq === routeMap.selected; })[0];
+  if (sel){
+    var tag = sel.seq === minSeq ? t("legendStart") : (sel.seq === maxSeq && total > 1 ? t("legendEnd") : "");
+    info.innerHTML = esc(t("stopSeq", {seq:sel.seq}) + " · " + (sel.name || t("loadingStopName"))) +
+      "<small>" + esc(t("legendSelected")) + (tag ? " · " + esc(tag) : "") + "</small>";
+    info.hidden = false;
+  } else info.hidden = true;
+  routeMap.shownCount = pts.length;
+  routeMap.totalCount = total;
+  updateMapStatus();
+}
+function updateRouteMap(){
+  var el = $("#routeMap"), d = state.busDetail;
+  if (!el || !d || !d.stops || routeMap.collapsed) return;
+  if (routeMap.key !== routeMapKey(d)){
+    routeMap.key = routeMapKey(d);
+    routeMap.userMoved = false; routeMap.selected = null; routeMap.coordsDone = false;
+  }
+  var pts = routeMapPoints(d);
+  if (pts.length && !routeMap.userMoved) fitRouteMap(el, pts);
+  drawRouteMap(el, d, pts);
+}
+function zoomRouteMapAt(el, px, py, delta){
+  var newZoom = Math.max(10, Math.min(17, routeMap.zoom + delta));
+  if (newZoom === routeMap.zoom) return;
+  var w = el.clientWidth || 320, h = el.clientHeight || 280;
+  var c = mapProject(routeMap.centerLat, routeMap.centerLng, routeMap.zoom);
+  var scale = Math.pow(2, newZoom - routeMap.zoom);
+  var pointNew = {x:(c.x + px - w / 2) * scale, y:(c.y + py - h / 2) * scale};
+  var nc = mapUnproject(pointNew.x - (px - w / 2), pointNew.y - (py - h / 2), newZoom);
+  routeMap.centerLat = nc.lat; routeMap.centerLng = nc.lng; routeMap.zoom = newZoom;
+  routeMap.userMoved = true;
+  updateRouteMap();
+}
+function centerRouteMapOnStop(seq){
+  seq = Number(seq);
+  var d = state.busDetail;
+  if (!d) return;
+  if (routeMap.key !== routeMapKey(d)){ routeMap.key = routeMapKey(d); routeMap.coordsDone = false; }
+  routeMap.selected = seq;
+  var pt = routeMapPoints(d).filter(function(x){ return x.seq === seq; })[0];
+  if (pt){
+    routeMap.centerLat = pt.lat; routeMap.centerLng = pt.lng;
+    routeMap.zoom = Math.max(routeMap.zoom, 14);
+    routeMap.userMoved = true;
+  }
+}
+function initRouteMap(){
+  var toggle = $("[data-map-toggle]");
+  if (toggle) toggle.onclick = function(){
+    routeMap.collapsed = !routeMap.collapsed;
+    var card = toggle.closest(".route-map-card");
+    if (card) card.classList.toggle("collapsed", routeMap.collapsed);
+    toggle.textContent = routeMap.collapsed ? t("expandMap") : t("collapseMap");
+    toggle.setAttribute("aria-expanded", String(!routeMap.collapsed));
+    if (!routeMap.collapsed) updateRouteMap();
+  };
+  var el = $("#routeMap");
+  if (!el) return;
+  if (!el.dataset.bound){
+    el.dataset.bound = "1";
+    var drag = null, rafPending = false;
+    el.addEventListener("pointerdown", function(e){
+      if (e.target.closest(".map-controls,.map-attrib")) return;
+      drag = {id:e.pointerId, startX:e.clientX, startY:e.clientY, moved:false,
+              center:mapProject(routeMap.centerLat, routeMap.centerLng, routeMap.zoom)};
+      try { el.setPointerCapture(e.pointerId); } catch(err){}
+    });
+    el.addEventListener("pointermove", function(e){
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.startX, dy = e.clientY - drag.startY;
+      if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
+      if (!drag.moved) return;
+      var c = mapUnproject(drag.center.x - dx, drag.center.y - dy, routeMap.zoom);
+      routeMap.centerLat = c.lat; routeMap.centerLng = c.lng; routeMap.userMoved = true;
+      if (!rafPending){
+        rafPending = true;
+        requestAnimationFrame(function(){ rafPending = false; updateRouteMap(); });
+      }
+    });
+    function endDrag(e){
+      if (!drag || e.pointerId !== drag.id) return;
+      if (drag.moved) routeMap.suppressClickUntil = Date.now() + 300;
+      drag = null;
+    }
+    el.addEventListener("pointerup", endDrag);
+    el.addEventListener("pointercancel", endDrag);
+    el.addEventListener("dblclick", function(e){
+      if (e.target.closest(".map-controls,.map-attrib")) return;
+      e.preventDefault();
+      var r = el.getBoundingClientRect();
+      zoomRouteMapAt(el, e.clientX - r.left, e.clientY - r.top, 1);
+    });
+    el.addEventListener("wheel", function(e){
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      var r = el.getBoundingClientRect();
+      zoomRouteMapAt(el, e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1 : -1);
+    }, {passive:false});
+    el.addEventListener("click", function(e){
+      if (Date.now() < routeMap.suppressClickUntil) return;
+      var zoomBtn = e.target.closest("[data-map-zoom]");
+      if (zoomBtn){
+        zoomRouteMapAt(el, (el.clientWidth || 320) / 2, (el.clientHeight || 280) / 2,
+                       Number(zoomBtn.getAttribute("data-map-zoom")));
+        return;
+      }
+      if (e.target.closest("[data-map-fit]")){
+        routeMap.userMoved = false; updateRouteMap(); return;
+      }
+      var marker = e.target.closest("[data-map-stop]");
+      if (marker){
+        var seq = Number(marker.getAttribute("data-map-stop"));
+        routeMap.selected = seq;
+        state.expandedStop = seq;
+        render();
+        requestAnimationFrame(function(){
+          var row = $('.stop-row[data-stop-row="' + seq + '"]');
+          if (!row) return;
+          var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          row.scrollIntoView({block:"center", behavior:reduce ? "auto" : "smooth"});
+        });
+      }
+    });
+  }
+  updateRouteMap();
+}
+var routeMapResizeTimer = null;
+window.addEventListener("resize", function(){
+  clearTimeout(routeMapResizeTimer);
+  routeMapResizeTimer = setTimeout(function(){ if ($("#routeMap")) updateRouteMap(); }, 150);
+});
+
+/* ============ 巴士頁 ============ */
+function renderBusHome(){
+  var quick = ["1A","968","A21","101","118","6","E31","680"];
+  return '<h1 class="view-title">' + esc(t("busTitle")) + '</h1><p class="view-sub">' + esc(t("busSub")) + "</p>" +
+    '<div class="section-label">' + esc(t("commonRoutes")) + '</div><div class="chip-row">' +
+    quick.map(function(r){ return '<button class="chip" data-quick="' + r + '">' + r + "</button>"; }).join("") + "</div>" +
+    recentsHTML() +
+    '<div class="legend"><span>' + coBadge("KMB") + esc(t("kmbFull")) + "</span><span>" + coBadge("CTB") +
+    esc(t("ctbFull")) + "</span><span>" + esc(t("jointNote")) + "</span></div>";
+}
+
+/* 由路線清單整理一條路線嘅方向同班次類型 */
+function routeMeta(co, route){
+  if (!routeLists) return directMeta[co + ":" + route] || null;
+  if (co === "CTB"){
+    var c = routeLists.ctb.filter(function(r){ return r.route === route; })[0];
+    if (!c) return directMeta[co + ":" + route] || null;
+    return {bounds:{O:{orig:c.orig, dest:c.dest, origEn:c.origEn, destEn:c.destEn},
+                    I:{orig:c.dest, dest:c.orig, origEn:c.destEn, destEn:c.origEn}}, serviceTypes:["1"]};
+  }
+  var entries = routeLists.kmb.filter(function(r){ return r.route === route; });
+  if (!entries.length) return directMeta[co + ":" + route] || null;
+  var bounds = {}, sts = [];
+  entries.forEach(function(e){
+    if (sts.indexOf(e.st) < 0) sts.push(e.st);
+    if (!bounds[e.bound] || e.st === "1")
+      bounds[e.bound] = {orig:e.orig, dest:e.dest, origEn:e.origEn, destEn:e.destEn};
+  });
+  sts.sort(function(a,b){ return Number(a) - Number(b); });
+  return {bounds:bounds, serviceTypes:sts, entries:entries};
+}
+function openBusRoute(co, route){
+  state.tab = "bus"; state.query = ""; $("#searchInput").value = ""; syncSearchUI();
+  state.busDetail = {co:co, route:route, bound:"O", st:"1", stops:null, loading:true, error:null};
+  state.expandedStop = null;
+  routeMap.key = ""; routeMap.selected = null; routeMap.userMoved = false; routeMap.coordsDone = false;
+  pushRecent({kind:"bus", co:co, route:route, label:route + " · " + coShortName(co)});
+  render();
+  loadRouteLists();
+  var meta = routeMeta(co, route);
+  if (meta){
+    if (!meta.bounds[state.busDetail.bound])
+      state.busDetail.bound = Object.keys(meta.bounds)[0];
+    loadBusStops();
+  } else {
+    lookupDirectRoute(co, route).then(function(m){
+      if (!state.busDetail || state.busDetail.route !== route) return;
+      if (m){
+        directMeta[co + ":" + route] = m;
+        if (!m.bounds[state.busDetail.bound])
+          state.busDetail.bound = Object.keys(m.bounds)[0];
+        loadBusStops();
+      } else {
+        state.busDetail.loading = false;
+        state.busDetail.errorKey = "routeNotFound";
+        render();
+      }
+    });
+  }
+}
+function loadBusStops(){
+  var d = state.busDetail;
+  if (!d) return Promise.resolve();
+  var meta = routeMeta(d.co, d.route);
+  if (meta){ d.dest = (meta.bounds[d.bound] || {}).dest || ""; d.destEn = (meta.bounds[d.bound] || {}).destEn || ""; }
+  d.loading = true; d.errorKey = null; routeMap.coordsDone = false; render();
+  return loadRouteStops(d.co, d.route, d.bound, d.st).then(function(stops){
+    if (state.busDetail !== d) return;
+    d.stops = stops; d.loading = false;
+    if (!stops.length) d.errorKey = "noStopsThisDir";
+    render();
+    fillStopNames(d.co, stops.map(function(s){ return s.stop; })).then(function(){
+      if (state.busDetail !== d) return;
+      routeMap.coordsDone = true;
+      updateRouteMap();
+    });
+  }).catch(function(){
+    if (state.busDetail !== d) return;
+    d.loading = false; d.errorKey = "stopsLoadFail"; render();
+  });
+}
+function renderBusDetail(){
+  var d = state.busDetail;
+  var meta = routeMeta(d.co, d.route);
+  var html = '<button class="back-btn" data-back="bus">' + BACK_SVG + esc(t("busTitle")) + "</button>";
+  var term = meta ? Object.keys(meta.bounds).map(function(b){ return boundDest(meta.bounds[b]); })
+    .filter(function(v,i,a){ return a.indexOf(v) === i; }).join(" ⇄ ") : "";
+  html += '<div class="card detail-head" style="--accent:' + coColor(d.co) + '">' +
+    '<span class="route-no">' + esc(d.route) + "</span><div>" + coBadge(d.co) +
+    '<div class="term">' + esc(term) + "</div></div></div>";
+  if (meta){
+    var bounds = Object.keys(meta.bounds);
+    if (bounds.length > 1){
+      html += '<div class="seg" role="group" aria-label="' + esc(t("directionLabel")) + '">' + bounds.map(function(b){
+        return '<button data-bound="' + b + '"' + (d.bound === b ? ' class="on"' : "") +
+          ' aria-pressed="' + (d.bound === b) + '">' + esc(t("to", {dest:boundDest(meta.bounds[b])})) +
+          "<small>" + esc(t("fromOrig", {orig:boundOrig(meta.bounds[b])})) + "</small></button>";
+      }).join("") + "</div>";
+    }
+    if (d.co === "KMB" && meta.serviceTypes.length > 1){
+      html += '<div class="stype-row"><span>' + esc(t("serviceType")) + "</span>" + meta.serviceTypes.map(function(st){
+        return '<button class="chip' + (d.st === st ? " on" : "") + '" data-stype="' + st + '">' +
+          esc(st === "1" ? t("normalService") : t("specialService", {n:st})) + "</button>";
+      }).join("") + "</div>";
+    }
+  }
+  if (d.loading) return html + routeMapHTML(d);
+  if (d.errorKey) return html + '<div class="card empty"><div class="big">' +
+    esc(t(d.errorKey) + (d.errorKey === "noStopsThisDir" ? "" : liveFetchHint())) + "</div>" +
+    '<div class="btn-row"><button class="btn" data-reload-stops="1">' + esc(t("retry")) + "</button></div></div>";
+  html += routeMapHTML(d);
+  html += '<div class="card stop-list">' + (d.stops || []).map(function(s){
+    var open = state.expandedStop === Number(s.seq);
+    var name = stopNames[d.co + ":" + s.stop];
+    var fav = {type:"bus", co:d.co, route:d.route, bound:d.bound, st:d.st,
+               stopId:s.stop, seq:s.seq, stopName:name ? name.tc : "",
+               stopNameEn:name ? name.en : "", dest:d.dest, destEn:d.destEn};
+    var panel = "";
+    if (open){
+      var f = {co:d.co, route:d.route, bound:d.bound, st:d.st, stopId:s.stop, seq:s.seq, dest:d.dest, destEn:d.destEn};
+      panel = '<div class="stop-eta"><div class="eta-panel" data-eta-panel="' + esc(busEtaKey(f)) + '"></div>' +
+        '<button class="fav-toggle' + (isFav(fav) ? " on" : "") + '" data-fav-stop="' + s.seq + '">' + STAR_SVG +
+        esc(isFav(fav) ? t("favedThisStop") : t("favThisStop")) + "</button></div>";
+    }
+    return '<div class="stop-row' + (open ? " open" : "") + (isMapSelected(d, s.seq) ? " map-selected" : "") +
+      '" data-stop-row="' + s.seq + '">' +
+      '<button class="stop-btn" data-stop="' + s.seq + '" aria-expanded="' + open +
+      '" aria-pressed="' + isMapSelected(d, s.seq) + '">' +
+      '<span class="stop-seq">' + s.seq + '</span>' +
+      '<span class="stop-name" data-stop-name="' + esc(s.stop) + '">' +
+      stopNameHTML(name) +
+      "</span>" + CHEV_SVG + "</button>" + panel + "</div>";
+  }).join("") + "</div>";
+  return html;
+}
+
+/* ============ 港鐵頁 ============ */
+function renderMtrHome(){
+  return '<h1 class="view-title">' + esc(t("mtrTitle")) + '</h1><p class="view-sub">' + esc(t("mtrSub")) + "</p>" +
+    '<div class="line-grid">' + MTR_LINES.map(function(L){
+      var first = staName(L.stations[0][0]), last = staName(L.stations[L.stations.length - 1][0]);
+      return '<button class="card line-card" style="--accent:' + L.color + '" data-line="' + L.code + '">' +
+        '<span><span class="line-name">' + esc(lineName(L)) + "</span>" +
+        '<span class="line-term" style="display:block">' + esc(first) + " ⇄ " + esc(last) +
+        " · " + esc(t("stopsCount", {n:L.stations.length})) + "</span></span>" + CHEV_SVG + "</button>";
+    }).join("") + "</div>" + recentsHTML();
+}
+function renderMtrStations(){
+  var L = MTR_LINE[state.mtrLine];
+  return '<button class="back-btn" data-back="mtr">' + BACK_SVG + esc(t("mtrTitle")) + "</button>" +
+    '<h1 class="view-title" style="color:color-mix(in srgb,' + L.color + ' 68%,var(--ink))">' + esc(lineName(L)) + "</h1>" +
+    '<p class="view-sub">' + esc(t("chooseStationSub")) + "</p>" +
+    '<div class="card station-list" style="--accent:' + L.color + '">' + L.stations.map(function(s){
+      var others = (MTR_STA_LINES[s[0]] || []).filter(function(c){ return c !== L.code; });
+      return '<button class="station-btn" data-station="' + s[0] + '"><span class="station-dot"></span>' +
+        '<span class="station-name">' + esc(staName(s[0])) + "<small>" + esc(staAltName(s[0])) + "</small></span>" +
+        (others.length ? '<span class="interchange" title="' + esc(t("interchange")) + '">' + others.map(function(c){
+          return '<i style="background:' + MTR_LINE[c].color + '"></i>'; }).join("") + "</span>" : "") +
+        CHEV_SVG + "</button>";
+    }).join("") + "</div>";
+}
+function openMtrStation(line, sta){
+  state.tab = "mtr"; state.query = ""; $("#searchInput").value = ""; syncSearchUI();
+  state.mtrLine = line; state.mtrDetail = {line:line, sta:sta};
+  pushRecent({kind:"mtr", line:line, sta:sta, label:stationLabel(sta) + " · " + lineName(MTR_LINE[line])});
+  render();
+}
+function mtrDirCardHTML(trains, isdelay){
+  var head = '<h2>' + esc(dirHeading(trains)) +
+    (isdelay ? '<span class="delay-tag">' + esc(t("delay")) + "</span>" : "") + "</h2>";
+  if (!trains.length) return '<section class="card dir-card">' + head + '<div class="no-service">' + esc(t("noTrains")) + "</div></section>";
+  return '<section class="card dir-card">' + head + trains.map(function(tr){
+    var lab = minLabel(tr.ts);
+    return '<div class="train-row"><div class="train-dest">' + esc(t("to", {dest:staName(tr.dest)})) +
+      "<small>" + esc(t("depAt", {time:fmtClock(tr.ts)})) + "</small></div>" +
+      '<span class="plat">' + esc(t("platform", {n:tr.plat})) + "</span>" +
+      '<div class="train-min"><span class="n' + (lab.soon ? " soon" : "") + '" data-ts="' + tr.ts + '">' + lab.text + "</span>" +
+      (lab.unit ? '<span class="u" data-min-unit="1"> ' + esc(t("minUnit")) + "</span>" : "") + "</div></div>";
+  }).join("") + "</section>";
+}
+function renderMtrDetail(){
+  var m = state.mtrDetail, L = MTR_LINE[m.line];
+  var fav = {type:"mtr", line:m.line, sta:m.sta};
+  var html = '<button class="back-btn" data-back="stations">' + BACK_SVG + esc(lineName(L)) + "</button>" +
+    '<div class="card detail-head" style="--accent:' + L.color + '"><div>' +
+    '<span class="badge mtr" style="background:' + L.color + '">' + esc(lineName(L)) + "</span>" +
+    '<div class="route-no" style="margin-top:5px">' + esc(stationLabel(m.sta)) + "</div>" +
+    '<div class="term">' + esc(stationAltLabel(m.sta)) + "</div></div>" +
+    '<button class="star-btn' + (isFav(fav) ? " on" : "") + '" data-fav-mtr="1" aria-label="' +
+    esc(t(isFav(fav) ? "unfavAria" : "favAria", {name:stationLabel(m.sta)})) + '">' + STAR_SVG + "</button></div>";
+  var cur = etaStore[mtrEtaKey(m.line, m.sta)];
+  if (!cur || (!cur.data && !cur.error))
+    return html + '<div class="card" style="padding:6px 16px"><div class="loading">' + esc(t("loadingTrains")) + "</div></div>";
+  if (!cur.data)
+    return html + '<div class="card empty"><div class="big">' + esc(t("trainsError")) + "</div>" +
+      "<p>" + esc(liveFetchHint()) + "</p>" +
+      '<div class="btn-row"><button class="btn" data-retry-mtr="1">' + esc(t("retry")) + "</button></div></div>";
+  return html + mtrDirCardHTML(cur.data.up, cur.data.isdelay) + mtrDirCardHTML(cur.data.down, cur.data.isdelay);
+}
+
+/* ============ 統一搜尋 ============ */
+function searchResults(qRaw){
+  var q = qRaw.trim().toUpperCase();
+  var results = [];
+  if (routeLists){
+    var seen = {};
+    function addBus(co, r){
+      var k = co + ":" + r.route;
+      if (seen[k]) return; seen[k] = 1;
+      var score = r.route === q ? 0 : r.route.indexOf(q) === 0 ? 1 : r.route.indexOf(q) >= 0 ? 2 : 3;
+      var term = localized(r.orig, r.origEn) + " ⇄ " + localized(r.dest, r.destEn);
+      results.push({kind:"bus", co:co, route:r.route, term:term, score:score});
+    }
+    function busMatches(r){
+      var raw = qRaw.trim();
+      return r.route.indexOf(q) >= 0 ||
+        (raw && ((r.orig || "").indexOf(raw) >= 0 || (r.dest || "").indexOf(raw) >= 0)) ||
+        (q && (((r.origEn || "").toUpperCase().indexOf(q) >= 0) ||
+               ((r.destEn || "").toUpperCase().indexOf(q) >= 0)));
+    }
+    routeLists.kmb.forEach(function(r){
+      if (busMatches(r) && r.bound === "O" && r.st === "1") addBus("KMB", r);
+    });
+    /* 只有特別班次嘅路線都要搵到 */
+    routeLists.kmb.forEach(function(r){ if (busMatches(r)) addBus("KMB", r); });
+    routeLists.ctb.forEach(function(r){ if (busMatches(r)) addBus("CTB", r); });
+  }
+  MTR_LINES.forEach(function(L){
+    L.stations.forEach(function(s){
+      if (s[1].indexOf(qRaw.trim()) >= 0 || s[2].toUpperCase().indexOf(q) >= 0 || s[0] === q)
+        results.push({kind:"mtr", line:L.code, sta:s[0],
+                      score:(s[1] === qRaw.trim() || s[2].toUpperCase() === q) ? 0 : 1});
+    });
+  });
+  results.sort(function(a,b){
+    if (a.score !== b.score) return a.score - b.score;
+    if (a.kind !== b.kind) return a.kind === "bus" ? -1 : 1;
+    return String(a.route || a.sta).localeCompare(String(b.route || b.sta), "en", {numeric:true});
+  });
+  return results.slice(0, 80);
+}
+function renderSearch(){
+  var q = state.query.trim();
+  var qUp = q.toUpperCase();
+  maybeDirectLookup(qUp);
+  /* 背景更新清單（逐間獨立）；更新完如果狀態變咗就重畫一次 */
+  var stateBefore = routeListState.KMB + "/" + routeListState.CTB;
+  loadRouteLists().then(function(){
+    if (state.query && routeListState.KMB + "/" + routeListState.CTB !== stateBefore) render();
+  });
+  var results = searchResults(q);
+  /* 直接查到、但索引未有嘅路線都顯示 */
+  ["KMB","CTB"].forEach(function(co){
+    var m = directMeta[co + ":" + qUp];
+    if (m && !results.some(function(r){ return r.kind === "bus" && r.co === co && r.route === qUp; })){
+      var b = m.bounds.O || m.bounds[Object.keys(m.bounds)[0]];
+      results.unshift({kind:"bus", co:co, route:qUp,
+                       term:boundOrig(b) + " ⇄ " + boundDest(b), score:0});
+    }
+  });
+  var failed = ["KMB","CTB"].filter(function(co){ return routeListState[co] === "error"; });
+  var busNote = "";
+  if (failed.length){
+    var names = failed.map(coShortName).join(t("andJoin"));
+    busNote = '<div class="note">' +
+      esc(t("routeListStale", {names:names, date:ROUTE_INDEX_DATE}) + liveFetchHint()) +
+      '<button data-retry-routes="1">' + esc(t("retryUpdate")) + "</button></div>";
+  }
+  if (!results.length)
+    return '<h1 class="view-title">' + esc(t("searchTitle", {q:q})) + "</h1>" + busNote +
+      '<div class="card empty"><div class="big">' + esc(t("noResultsTitle")) + "</div>" +
+      "<p>" + esc(t("noResultsBody")) + "</p></div>";
+  return '<h1 class="view-title">' + esc(t("searchTitle", {q:q})) + "</h1>" + busNote +
+    '<p class="view-sub">' + esc(t("resultsCount", {n:results.length})) + "</p>" +
+    '<div class="result-list">' + results.map(function(r){
+      if (r.kind === "bus")
+        return '<button class="card result" data-open-bus="' + r.co + ":" + esc(r.route) + '">' +
+          '<span class="route-no">' + esc(r.route) + '</span><span class="grow">' + coBadge(r.co) +
+          '<span class="term" style="display:block">' + esc(r.term) + "</span></span>" + CHEV_SVG + "</button>";
+      var L = MTR_LINE[r.line];
+      return '<button class="card result" data-open-mtr="' + r.line + ":" + r.sta + '">' +
+        '<span class="station-dot" style="--accent:' + L.color + '"></span>' +
+        '<span class="grow"><span class="fav-title">' + esc(stationLabel(r.sta)) + "</span> " +
+        '<span class="badge mtr" style="background:' + L.color + '">' + esc(lineName(L)) + "</span>" +
+        '<span class="term" style="display:block">' + esc(stationAltLabel(r.sta)) + "</span></span>" + CHEV_SVG + "</button>";
+    }).join("") + "</div>";
+}
+</script>
+<script>
+"use strict";
+/* ============ 主渲染 ============ */
+var lastViewKey = "";
+function viewKey(){
+  if (state.query.trim()) return "search:" + state.query.trim();
+  if (state.tab === "bus" && state.busDetail)
+    return "bus:" + state.busDetail.co + state.busDetail.route + state.busDetail.bound + state.busDetail.st;
+  if (state.tab === "mtr" && state.mtrDetail) return "mtr:" + state.mtrDetail.line + state.mtrDetail.sta;
+  if (state.tab === "mtr" && state.mtrLine) return "mtrline:" + state.mtrLine;
+  return state.tab;
+}
+function render(){
+  var key = viewKey();
+  var sameView = key === lastViewKey;
+  var scrollY = window.scrollY;
+  var html;
+  if (state.query.trim()) html = renderSearch();
+  else if (state.tab === "fav") html = renderFav();
+  else if (state.tab === "bus") html = state.busDetail ? renderBusDetail() : renderBusHome();
+  else if (state.mtrDetail) html = renderMtrDetail();
+  else if (state.mtrLine) html = renderMtrStations();
+  else html = renderMtrHome();
+  $("#view").innerHTML = html;
+  ["fav","bus","mtr"].forEach(function(t){
+    var btn = $("#tab-" + t);
+    btn.classList.toggle("on", state.tab === t && !state.query.trim());
+    btn.setAttribute("aria-current", state.tab === t ? "page" : "false");
+  });
+  lastViewKey = key;
+  if (sameView) window.scrollTo(0, scrollY);
+  else window.scrollTo(0, 0);
+  bindViewEvents();
+  paintEtaPanels();
+  refreshVisible(false);
+}
+function syncSearchUI(){
+  $("#clearSearch").classList.toggle("show", !!$("#searchInput").value);
+}
+function goTab(tab){
+  state.tab = tab; state.query = "";
+  $("#searchInput").value = ""; syncSearchUI();
+  if (tab === "bus") state.busDetail = null;
+  if (tab === "mtr"){ state.mtrDetail = null; state.mtrLine = null; }
+  state.expandedStop = null;
+  render();
+}
+function bindViewEvents(){
+  $all("[data-goto]").forEach(function(el){
+    el.onclick = function(){ goTab(el.getAttribute("data-goto")); };
+  });
+  $all("[data-unfav]").forEach(function(el){
+    el.onclick = function(){
+      var k = el.getAttribute("data-unfav");
+      var f = favourites.filter(function(x){ return favKey(x) === k; })[0];
+      if (f) toggleFav(f);
+    };
+  });
+  $all("[data-quick]").forEach(function(el){
+    el.onclick = function(){
+      var v = el.getAttribute("data-quick");
+      $("#searchInput").value = v; state.query = v; syncSearchUI(); render();
+    };
+  });
+  $all("[data-recent]").forEach(function(el){
+    el.onclick = function(){
+      var r = recents[Number(el.getAttribute("data-recent"))];
+      if (!r) return;
+      if (r.kind === "bus") openBusRoute(r.co, r.route);
+      else openMtrStation(r.line, r.sta);
+    };
+  });
+  $all("[data-open-bus]").forEach(function(el){
+    el.onclick = function(){
+      var p = el.getAttribute("data-open-bus").split(":");
+      openBusRoute(p[0], p.slice(1).join(":"));
+    };
+  });
+  $all("[data-open-mtr]").forEach(function(el){
+    el.onclick = function(){
+      var p = el.getAttribute("data-open-mtr").split(":");
+      openMtrStation(p[0], p[1]);
+    };
+  });
+  $all("[data-back]").forEach(function(el){
+    el.onclick = function(){
+      var to = el.getAttribute("data-back");
+      if (to === "bus"){ state.busDetail = null; state.expandedStop = null; }
+      if (to === "mtr"){ state.mtrLine = null; state.mtrDetail = null; }
+      if (to === "stations"){ state.mtrDetail = null; }
+      render();
+    };
+  });
+  $all("[data-bound]").forEach(function(el){
+    el.onclick = function(){
+      state.busDetail.bound = el.getAttribute("data-bound");
+      state.expandedStop = null; routeMap.selected = null;
+      loadBusStops();
+    };
+  });
+  $all("[data-stype]").forEach(function(el){
+    el.onclick = function(){
+      state.busDetail.st = el.getAttribute("data-stype");
+      state.expandedStop = null; routeMap.selected = null;
+      loadBusStops();
+    };
+  });
+  $all("[data-reload-stops]").forEach(function(el){
+    el.onclick = function(){ loadBusStops(); };
+  });
+  $all("[data-stop]").forEach(function(el){
+    el.onclick = function(){
+      var seq = Number(el.getAttribute("data-stop"));
+      state.expandedStop = state.expandedStop === seq ? null : seq;
+      centerRouteMapOnStop(seq);
+      render();
+    };
+  });
+  $all("[data-fav-stop]").forEach(function(el){
+    el.onclick = function(){
+      var d = state.busDetail, seq = Number(el.getAttribute("data-fav-stop"));
+      var stop = (d.stops || []).filter(function(s){ return Number(s.seq) === seq; })[0];
+      if (!stop) return;
+      var name = stopNames[d.co + ":" + stop.stop];
+      toggleFav({type:"bus", co:d.co, route:d.route, bound:d.bound, st:d.st,
+                 stopId:stop.stop, seq:seq, stopName:name ? name.tc : "車站",
+                 stopNameEn:name ? name.en : "", dest:d.dest, destEn:d.destEn});
+    };
+  });
+  $all("[data-line]").forEach(function(el){
+    el.onclick = function(){
+      state.mtrLine = el.getAttribute("data-line");
+      state.mtrDetail = null;
+      render();
+    };
+  });
+  $all("[data-station]").forEach(function(el){
+    el.onclick = function(){ openMtrStation(state.mtrLine, el.getAttribute("data-station")); };
+  });
+  $all("[data-fav-mtr]").forEach(function(el){
+    el.onclick = function(){
+      toggleFav({type:"mtr", line:state.mtrDetail.line, sta:state.mtrDetail.sta});
+    };
+  });
+  $all("[data-retry-routes]").forEach(function(el){
+    el.onclick = function(){
+      ["KMB","CTB"].forEach(function(co){
+        if (routeListState[co] === "error") routeListState[co] = "embedded";
+      });
+      routeListsError = false; render();
+      loadRouteLists(true).then(function(){ render(); });
+    };
+  });
+  $all("[data-retry-mtr]").forEach(function(el){
+    el.onclick = function(){ refreshVisible(true).then(render); };
+  });
+  bindRetryButtons();
+}
+
+/* ============ 頂部控制（語言／深淺色／搜尋） ============ */
+function setLanguage(lang){
+  if (lang !== "tc" && lang !== "en") return;
+  if (lang === LANG){ applyChrome(); return; }
+  LANG = lang;
+  store.set("lang", LANG);
+  applyChrome();
+  if (bannerKey) showBanner(t(bannerKey), bannerKey);
+  render();
+  refreshVisible(true).then(function(){
+    if (state.tab === "mtr" && state.mtrDetail && !state.query) render();
+  });
+}
+function setTheme(theme){
+  if (["light","dark","system"].indexOf(theme) < 0) return;
+  THEME = theme;
+  store.set("theme", THEME);
+  applyChrome();
+  if ($("#routeMap")) updateRouteMap();
+}
+$all("[data-lang]").forEach(function(btn){
+  btn.addEventListener("click", function(){ setLanguage(btn.getAttribute("data-lang")); });
+});
+$all("[data-theme-choice]").forEach(function(btn){
+  btn.addEventListener("click", function(){ setTheme(btn.getAttribute("data-theme-choice")); });
+});
+var searchDebounce = null;
+$("#searchInput").addEventListener("input", function(e){
+  syncSearchUI();
+  clearTimeout(searchDebounce);
+  var v = e.target.value;
+  searchDebounce = setTimeout(function(){
+    state.query = v;
+    render();
+  }, 160);
+});
+$("#clearSearch").addEventListener("click", function(){
+  $("#searchInput").value = ""; state.query = ""; syncSearchUI(); render();
+  $("#searchInput").focus();
+});
+$("#refreshBtn").addEventListener("click", function(){
+  refreshVisible(true).then(function(){
+    if (state.tab === "mtr" && state.mtrDetail && !state.query) render();
+    toast(t("updatedToast"));
+  });
+});
+["fav","bus","mtr"].forEach(function(t){
+  $("#tab-" + t).addEventListener("click", function(){ goTab(t); });
+});
+
+/* ============ 時鐘、倒數、自動刷新 ============ */
+function tickClock(){
+  $("#hkClock").textContent = hkClockFmt.format(new Date());
+}
+tickClock();
+setInterval(tickClock, 1000);
+/* 分鐘倒數本地更新，唔使打 API */
+setInterval(function(){
+  $all("[data-ts]").forEach(function(el){
+    var lab = minLabel(Number(el.getAttribute("data-ts")));
+    if (el.textContent !== lab.text) el.textContent = lab.text;
+    el.classList.toggle("soon", lab.soon);
+    var unit = el.parentElement ? el.parentElement.querySelector(".eta-unit,[data-min-unit]") : null;
+    if (unit) unit.style.display = lab.soon ? "none" : "";
+  });
+}, 10000);
+/* 自動刷新：巴士約 45 秒、港鐵約 25 秒（refreshEta 內按類型判斷）；
+   切去背景暫停，返嚟即刻更新。 */
+setInterval(function(){
+  if (document.hidden) return;
+  var before = state.mtrDetail ? etaStore[mtrEtaKey(state.mtrDetail.line, state.mtrDetail.sta)] : null;
+  refreshVisible(false).then(function(){
+    if (state.tab === "mtr" && state.mtrDetail && !state.query){
+      var after = etaStore[mtrEtaKey(state.mtrDetail.line, state.mtrDetail.sta)];
+      if (after !== before) render();
+    }
+  });
+}, 5000);
+document.addEventListener("visibilitychange", function(){
+  if (!document.hidden) refreshVisible(false);
+});
+
+/* ============ 啟動 ============ */
+applyChrome();
+render();
+/* 背景逐間更新路線清單；搜尋唔使等，內嵌索引即刻有結果 */
+setTimeout(function(){ loadRouteLists(); }, 600);
+</script>
+</body>
+</html>
