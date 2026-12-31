@@ -144,6 +144,11 @@ h1.view-title{font-size:1.3rem;margin:2px 0 4px}
 @media (prefers-reduced-motion:reduce){.loading::before{animation:none}}
 .panel-error{color:var(--warn);font-size:.92rem;padding:6px 0}
 .panel-error button{color:var(--blue);font-weight:700;text-decoration:underline;padding:4px 6px;min-height:36px}
+.eta-status{background:var(--blue-soft);color:var(--blue-dark);border-radius:9px;padding:7px 10px;
+  font-size:.85rem;font-weight:600;line-height:1.5;margin-bottom:9px}
+.eta-status.warn{background:var(--warn-soft);color:var(--warn)}
+.eta-status a{color:inherit;font-weight:700}
+.dir-card .eta-status{margin-bottom:2px}
 .dir-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px dashed var(--line)}
 .dir-row:first-child{border-top:0}
 .dir-name{font-weight:600;min-width:0}
@@ -407,6 +412,15 @@ tc:{
   loadingEta:"載入到站時間…", etaError:"暫時攞唔到到站時間。", noService:"暫無班次",
   arrivesAt:"{time} 到站", to:"往 {dest}", thisDirection:"此方向", platform:"{n} 號月台", delay:"服務延誤",
   networkStale:"網絡不穩，暫時顯示上次更新嘅到站時間。",
+  mtrUpdating:"更新緊…",
+  mtrRateLimited:"港鐵數據暫時限流，{sec} 秒後自動再試。",
+  mtrNetworkError:"網絡連接唔穩，暫時攞唔到港鐵班次；會自動再試。",
+  mtrApiError:"港鐵數據暫時未能提供呢個站嘅班次；會自動再試。",
+  mtrAbsence:"港鐵暫時未有呢個站嘅班次資料；會自動再試。",
+  mtrSpecial:"港鐵公布呢條綫現時有特別列車服務安排，暫時未有班次資料。",
+  mtrAlertInfo:"港鐵服務資訊",
+  mtrLastGood:"以下係 {time} 最後成功更新嘅班次。",
+  mtrOldData:"以下係 {time} 嘅舊數據，可能已經唔準確。",
   liveHint:"可能係網絡問題，或者呢個 App 空間環境封鎖咗向營運商攞即時數據嘅請求；用匯出嘅單一 HTML 檔喺手機瀏覽器開，即時班次通常可以正常顯示。",
   favTitle:"收藏", favSubEmpty:"常用車站放喺度，一開就睇到下一班。", favEmptyTitle:"未有收藏車站",
   favEmptyBody:"去「巴士」搜尋路線、揀啱方向同車站，或者去「港鐵」揀綫同車站，撳星星就可以收藏，之後喺呢度即時睇到站時間。",
@@ -450,6 +464,15 @@ en:{
   loadingEta:"Loading arrival times…", etaError:"Arrival times are unavailable right now. ", noService:"No departures",
   arrivesAt:"Arrives {time}", to:"To {dest}", thisDirection:"This direction", platform:"Platform {n}", delay:"Service delay",
   networkStale:"Connection is unstable; showing the last updated arrival times.",
+  mtrUpdating:"Updating…",
+  mtrRateLimited:"MTR data is temporarily rate-limited; retrying automatically in {sec} seconds.",
+  mtrNetworkError:"The connection is unstable and MTR departures could not be loaded; retrying automatically.",
+  mtrApiError:"MTR data cannot provide departures for this station right now; retrying automatically.",
+  mtrAbsence:"MTR has no departure data for this station right now; retrying automatically.",
+  mtrSpecial:"MTR reports special train service arrangements on this line, so departure data is unavailable right now.",
+  mtrAlertInfo:"MTR service information",
+  mtrLastGood:"Showing departures last updated successfully at {time}.",
+  mtrOldData:"Showing old data from {time}; it may no longer be accurate.",
   liveHint:"This may be a network problem, or this app space may be blocking live requests to the operators. Opening the exported single HTML file in your phone browser usually shows live departures normally.",
   favTitle:"Saved", favSubEmpty:"Keep your regular stops here and see the next departure at a glance.", favEmptyTitle:"No saved stops yet",
   favEmptyBody:"Search for a bus route and choose a direction and stop, or pick an MTR line and station, then tap the star to save it here with live arrival times.",
@@ -584,15 +607,22 @@ var store = {
 var KMB_BASE = "https://data.etabus.gov.hk/v1/transport/kmb/";
 var CTB_BASE = "https://rt.data.gov.hk/v2/transport/citybus/";
 var MTR_BASE = "https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php";
-var BUS_REFRESH_MS = 45000, MTR_REFRESH_MS = 25000, LIST_TTL_MS = 24 * 3600 * 1000;
-var mtrBackoffUntil = 0, mtrBackoffStep = 0;
+var BUS_REFRESH_MS = 45000, MTR_REFRESH_MS = 30000, LIST_TTL_MS = 24 * 3600 * 1000;
+var MTR_STALE_MS = 10 * 60 * 1000; /* 超過 10 分鐘要標明係舊數據 */
 
-function fetchJSON(url){
+function fetchJSON(url, timeoutMs, fetchOpts){
   var ctrl = ("AbortController" in window) ? new AbortController() : null;
-  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 15000) : null;
-  return fetch(url, ctrl ? {signal:ctrl.signal} : undefined).then(function(res){
+  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, timeoutMs || 15000) : null;
+  var opts = {};
+  if (fetchOpts) Object.keys(fetchOpts).forEach(function(k){ opts[k] = fetchOpts[k]; });
+  if (ctrl) opts.signal = ctrl.signal;
+  return fetch(url, opts).then(function(res){
     if (timer) clearTimeout(timer);
-    if (!res.ok){ var e = new Error("HTTP " + res.status); e.status = res.status; throw e; }
+    if (!res.ok){
+      var e = new Error("HTTP " + res.status); e.status = res.status;
+      try { e.retryAfter = res.headers && res.headers.get("Retry-After"); } catch(_e){}
+      throw e;
+    }
     return res.json();
   }, function(err){ if (timer) clearTimeout(timer); throw err; });
 }
@@ -803,14 +833,75 @@ function loadRouteStops(co, route, bound, st){
 }
 
 /* ============ ETA 數據層（保留舊數據、失敗唔清空） ============ */
-var etaStore = {}; /* key -> {data, ts, error} */
+/* MTR_ETA_STORE_START */
+var etaStore = {}; /* key -> {data, ts, error, lastAttempt, nextRetryAt, updating, pending, restored} */
 var lastUpdatedTs = 0;
-function markUpdated(){
-  lastUpdatedTs = Date.now();
-  $("#lastUpdated").textContent = fmtClock(lastUpdatedTs);
+function markUpdatedAt(ts){
+  if (!ts || ts <= lastUpdatedTs) return;
+  lastUpdatedTs = ts;
+  var el = $("#lastUpdated");
+  if (el) el.textContent = fmtClock(lastUpdatedTs);
 }
+function markUpdated(){ markUpdatedAt(Date.now()); }
 function busEtaKey(f){ return ["bus", f.co, f.route, f.st || "1", f.stopId, f.bound, f.seq || ""].join(":"); }
 function mtrEtaKey(line, sta){ return "mtr:" + line + ":" + sta; }
+function isValidMtrPair(line, sta){
+  var L = MTR_LINE[line];
+  return !!L && L.stations.some(function(s){ return s[0] === sta; });
+}
+function sanitizeMtrTrains(arr){
+  if (!Array.isArray(arr)) return [];
+  return arr.filter(function(tr){
+    return tr && typeof tr.dest === "string" && /^[A-Z]{3}$/.test(tr.dest) &&
+      isFinite(Number(tr.ts)) && Number(tr.ts) > 0;
+  }).slice(0, 4).map(function(tr){
+    return {dest:tr.dest, plat:String(tr.plat == null ? "" : tr.plat),
+            ts:Number(tr.ts), valid:tr.valid || "Y"};
+  });
+}
+function sanitizeMtrData(d){
+  if (!d || d.kind !== "mtr" || !Array.isArray(d.up) || !Array.isArray(d.down)) return null;
+  return {kind:"mtr", up:sanitizeMtrTrains(d.up), down:sanitizeMtrTrains(d.down),
+          isdelay:!!d.isdelay};
+}
+/* 最後成功嘅港鐵班次存 localStorage：重開先顯示最近數據（標明時間），背景再刷新；
+   壞咗／過期太耐嘅舊 cache 直接丟棄，唔好令成頁卡喺錯誤狀態。 */
+var MTR_CACHE_MAX_AGE_MS = 2 * 3600 * 1000;
+var mtrEtaCache = store.get("mtrEtaCache", {});
+if (!mtrEtaCache || typeof mtrEtaCache !== "object" || Array.isArray(mtrEtaCache)) mtrEtaCache = {};
+(function hydrateMtrCache(){
+  var now = Date.now(), changed = false, newest = 0;
+  Object.keys(mtrEtaCache).forEach(function(k){
+    var parts = k.split(":"), entry = mtrEtaCache[k];
+    var data = entry && sanitizeMtrData(entry.data);
+    var ts = entry ? Number(entry.ts) : NaN;
+    if (parts.length !== 2 || !isValidMtrPair(parts[0], parts[1]) || !data ||
+        !isFinite(ts) || ts > now + 5 * 60 * 1000 || now - ts > MTR_CACHE_MAX_AGE_MS){
+      delete mtrEtaCache[k]; changed = true; return;
+    }
+    if (ts > now) ts = now;
+    mtrEtaCache[k] = {ts:ts, data:data};
+    etaStore[mtrEtaKey(parts[0], parts[1])] =
+      {data:data, ts:ts, error:null, lastAttempt:0, nextRetryAt:0, restored:true};
+    if (ts > newest) newest = ts;
+  });
+  if (changed) store.set("mtrEtaCache", mtrEtaCache);
+  if (newest) markUpdatedAt(newest);
+})();
+function saveMtrEtaCache(key, data, ts){
+  var parts = key.split(":");
+  if (parts.length !== 3 || parts[0] !== "mtr" || !isValidMtrPair(parts[1], parts[2])) return;
+  var clean = sanitizeMtrData(data);
+  if (!clean) return;
+  mtrEtaCache[parts[1] + ":" + parts[2]] = {ts:ts, data:clean};
+  var keys = Object.keys(mtrEtaCache);
+  if (keys.length > 40){
+    keys.sort(function(a, b){ return mtrEtaCache[b].ts - mtrEtaCache[a].ts; })
+        .slice(40).forEach(function(k){ delete mtrEtaCache[k]; });
+  }
+  store.set("mtrEtaCache", mtrEtaCache);
+}
+/* MTR_ETA_STORE_END */
 
 function fetchBusEta(f){
   var url = f.co === "KMB"
@@ -831,53 +922,185 @@ function fetchBusEta(f){
     return {kind:"bus", list:list};
   });
 }
-function fetchMtrEta(line, sta){
-  if (Date.now() < mtrBackoffUntil){
-    var e = new Error("backoff"); e.backoff = true; return Promise.reject(e);
-  }
-  var url = MTR_BASE + "?line=" + encodeURIComponent(line) + "&sta=" + encodeURIComponent(sta) +
-            "&lang=" + (isEN() ? "EN" : "TC");
-  return fetchJSON(url).then(function(r){
-    mtrBackoffStep = 0;
-    var node = (r.data || {})[line + "-" + sta] || {};
+/* MTR_DATA_LAYER_START */
+/* 港鐵請求排隊錯開：收藏多站唔好同一瞬間全部打 API。
+   每個請求最少相隔 MTR_SLOT_GAP_MS 先開始；429 觸發全域冷卻，
+   之後嘅請求（包括手動再試）會等冷卻完先真係重新 fetch，唔會卡死。 */
+var MTR_SLOT_GAP_MS = 800;
+var MTR_RETRY_DELAYS_MS = [1200, 3500];        /* 網絡／5xx：最多重試 2 次，間隔遞增 */
+var MTR_RATE_DELAYS_MS = [12000, 25000, 45000]; /* 429：逐步退避 */
+var mtrNextSlotAt = 0, mtrCooldownUntil = 0, mtrRateStep = 0;
+function waitMs(ms){ return new Promise(function(res){ setTimeout(res, Math.max(0, ms)); }); }
+function waitWhileHidden(){
+  if (typeof document === "undefined" || !document.hidden) return Promise.resolve();
+  return waitMs(1000).then(waitWhileHidden); /* 背景分頁唔刷新 */
+}
+function waitForMtrSlot(onStatus){
+  return waitWhileHidden().then(function(){
+    var now = Date.now();
+    var slot = Math.max(now, mtrNextSlotAt, mtrCooldownUntil);
+    mtrNextSlotAt = slot + MTR_SLOT_GAP_MS;
+    if (slot > now && onStatus)
+      onStatus({kind:mtrCooldownUntil > now ? "rate" : "updating", retryAt:slot});
+    return waitMs(slot - now);
+  }).then(function(){
+    /* 等候期間可能有其他請求觸發限流冷卻，要重新排隊 */
+    if (Date.now() < mtrCooldownUntil) return waitForMtrSlot(onStatus);
+    return waitWhileHidden();
+  });
+}
+function mtrError(kind, retryable, retryAt, url){
+  var e = new Error("mtr-" + kind);
+  e.kind = kind; e.retryable = !!retryable;
+  if (retryAt) e.retryAt = retryAt;
+  if (url) e.url = url;
+  return e;
+}
+/* 分清 API 回應：成功（包括兩方向都無車）／特別安排／資料缺失／其他 API 錯誤，
+   唔好全部當成網絡錯誤，亦唔好將 status 非成功誤顯示做「暫無班次」。 */
+function parseMtrResponse(r, line, sta){
+  if (!r || typeof r !== "object") throw mtrError("api", true);
+  var status = Number(r.status);
+  var message = String(r.message || "");
+  if (status === 1){
+    var node = (r.data && typeof r.data === "object") ? r.data[line + "-" + sta] : null;
+    if (!node || typeof node !== "object") throw mtrError("absence", true);
+    if (node.UP == null && node.DOWN == null) throw mtrError("absence", true);
+    if ((node.UP != null && !Array.isArray(node.UP)) ||
+        (node.DOWN != null && !Array.isArray(node.DOWN))) throw mtrError("api", true);
     function parse(arr){
-      return (arr || []).slice(0, 4).map(function(t){
-        return {
-          dest:t.dest, plat:t.plat,
-          ts:Date.parse(String(t.time).replace(" ", "T") + "+08:00"),
-          valid:t.valid
-        };
-      });
+      return sanitizeMtrTrains((arr || []).map(function(tr){
+        if (!tr || typeof tr !== "object") return null;
+        return {dest:tr.dest, plat:tr.plat, valid:tr.valid,
+                ts:Date.parse(String(tr.time || "").replace(" ", "T") + "+08:00")};
+      }).filter(function(x){ return x; }));
     }
     return {kind:"mtr", up:parse(node.UP), down:parse(node.DOWN),
             isdelay:(r.isdelay === "Y" || node.isdelay === "Y")};
-  }).catch(function(err){
-    if (err && err.status === 429){ /* 港鐵限流：逐步退避 */
-      mtrBackoffStep = Math.min(mtrBackoffStep + 1, 4);
-      mtrBackoffUntil = Date.now() + 30000 * mtrBackoffStep;
-    }
-    throw err;
-  });
+  }
+  var alertUrl = String(r.url || r.alert_url || "");
+  if (!/^https:\/\/(www\.)?mtr\.com\.hk\//.test(alertUrl)) alertUrl = "";
+  if (alertUrl || /special train|special.*arrangement|特別.*安排/i.test(message))
+    throw mtrError("special", false, 0, alertUrl);
+  if (/empty|absence|no data|內容為空|沒有資料|暫無資料/i.test(message))
+    throw mtrError("absence", true);
+  throw mtrError("api", true);
 }
-var etaInflight = {};
+function retryAfterMs(err){
+  var v = err && err.retryAfter;
+  if (!v) return 0;
+  var secs = Number(v);
+  if (isFinite(secs) && secs > 0) return Math.min(Math.max(secs * 1000, 5000), 60000);
+  var when = Date.parse(v);
+  if (isFinite(when)) return Math.min(Math.max(when - Date.now(), 5000), 60000);
+  return 0;
+}
+function normalizeMtrError(err){
+  if (err && err.kind) return err;
+  if (err && err.status === 429){
+    var delay = retryAfterMs(err) ||
+      MTR_RATE_DELAYS_MS[Math.min(mtrRateStep, MTR_RATE_DELAYS_MS.length - 1)];
+    mtrRateStep = Math.min(mtrRateStep + 1, MTR_RATE_DELAYS_MS.length);
+    mtrCooldownUntil = Math.max(mtrCooldownUntil, Date.now() + delay);
+    var e = mtrError("rate", true, mtrCooldownUntil);
+    e.status = 429;
+    return e;
+  }
+  if (err && err.status >= 500) return mtrError("api", true);
+  if (err && err.status) return mtrError("api", false);
+  return mtrError("network", true); /* 網絡失敗、timeout（AbortError）、回應解析失敗 */
+}
+function fetchMtrEta(line, sta, onStatus){
+  if (!isValidMtrPair(line, sta)) return Promise.reject(mtrError("api", false));
+  var url = MTR_BASE + "?line=" + encodeURIComponent(line) + "&sta=" + encodeURIComponent(sta) +
+            "&lang=" + (isEN() ? "EN" : "TC");
+  function attempt(n){
+    return waitForMtrSlot(onStatus).then(function(){
+      if (onStatus) onStatus({kind:"updating", attempt:n + 1});
+      return fetchJSON(url, 10000, {cache:"no-cache"});
+    }).then(function(r){
+      var data = parseMtrResponse(r, line, sta);
+      mtrRateStep = 0;
+      return data;
+    }).catch(function(rawErr){
+      var err = normalizeMtrError(rawErr);
+      if (err.retryable && n < MTR_RETRY_DELAYS_MS.length){
+        var delay = err.kind === "rate"
+          ? Math.max(0, mtrCooldownUntil - Date.now())
+          : MTR_RETRY_DELAYS_MS[n] + Math.floor(Math.random() * 400);
+        var retryAt = Date.now() + delay;
+        if (onStatus) onStatus({kind:err.kind, retryAt:retryAt, attempt:n + 2});
+        return waitMs(delay).then(waitWhileHidden).then(function(){ return attempt(n + 1); });
+      }
+      if (!err.retryAt) err.retryAt = Date.now() + MTR_REFRESH_MS;
+      throw err;
+    });
+  }
+  return attempt(0);
+}
+/* MTR_DATA_LAYER_END */
+/* ETA_REFRESH_START */
+var etaInflight = {}; /* 同一 line+sta 去重：進行中嘅請求唔重複打 */
+function repaintEtaStatus(key){
+  if (typeof paintEtaPanels === "function") paintEtaPanels();
+  if (typeof state !== "undefined" && typeof render === "function" &&
+      state.tab === "mtr" && state.mtrDetail && !state.query &&
+      key === mtrEtaKey(state.mtrDetail.line, state.mtrDetail.sta)) render();
+}
 function refreshEta(key, fetcher, force){
   var cur = etaStore[key];
-  var ttl = key.indexOf("mtr:") === 0 ? MTR_REFRESH_MS : BUS_REFRESH_MS;
-  if (!force && cur && Date.now() - cur.ts < ttl) return Promise.resolve(cur);
+  var isMtr = key.indexOf("mtr:") === 0;
+  var ttl = isMtr ? MTR_REFRESH_MS : BUS_REFRESH_MS;
+  var now = Date.now();
+  if (!force && cur && !cur.restored){
+    /* 失敗後等到 nextRetryAt 先再試，唔好因為舊數據時間舊就每幾秒重打 API */
+    if (cur.nextRetryAt && now < cur.nextRetryAt) return Promise.resolve(cur);
+    if (cur.data && now - cur.ts < ttl) return Promise.resolve(cur);
+    if (!cur.data && cur.lastAttempt && now - cur.lastAttempt < ttl)
+      return Promise.resolve(cur);
+  }
   if (etaInflight[key]) return etaInflight[key];
-  etaInflight[key] = fetcher().then(function(data){
-    etaStore[key] = {data:data, ts:Date.now(), error:null};
+  var prev = cur || null;
+  etaStore[key] = {data:prev ? prev.data : null,
+                   ts:(prev && prev.data) ? prev.ts : 0,
+                   error:null, lastAttempt:now,
+                   nextRetryAt:prev ? (prev.nextRetryAt || 0) : 0,
+                   updating:true, pending:{kind:"updating"},
+                   restored:!!(prev && prev.restored)};
+  function onStatus(status){
+    var entry = etaStore[key];
+    if (!entry || !entry.updating) return;
+    var sig = status.kind + ":" + (status.retryAt || "");
+    if (entry._pendingSig === sig) return;
+    entry._pendingSig = sig;
+    entry.pending = status;
+    repaintEtaStatus(key);
+  }
+  etaInflight[key] = fetcher(onStatus).then(function(data){
+    var ts = Date.now();
+    etaStore[key] = {data:data, ts:ts, error:null, lastAttempt:ts,
+                     nextRetryAt:0, updating:false, pending:null, restored:false};
+    if (isMtr) saveMtrEtaCache(key, data, ts);
     markUpdated(); showBanner("");
     return etaStore[key];
   }).catch(function(err){
-    var prev = etaStore[key];
-    etaStore[key] = {data:prev ? prev.data : null,
-                     ts:(prev && prev.data) ? prev.ts : Date.now(), error:err};
-    if (prev && prev.data) showBanner(t("networkStale"), "networkStale");
+    var before = etaStore[key];
+    var failedAt = Date.now();
+    var error = {kind:(err && err.kind) || "network",
+                 retryAt:(err && err.retryAt) || (failedAt + ttl),
+                 url:(err && err.url) || ""};
+    /* 失敗唔清空：保留最後成功數據同佢嘅時間，只加錯誤狀態 */
+    etaStore[key] = {data:before ? before.data : null,
+                     ts:(before && before.data) ? before.ts : 0,
+                     error:error, lastAttempt:failedAt,
+                     nextRetryAt:error.retryAt, updating:false, pending:null,
+                     restored:false};
+    if (!isMtr && before && before.data) showBanner(t("networkStale"), "networkStale");
     return etaStore[key];
   }).then(function(v){ delete etaInflight[key]; return v; });
   return etaInflight[key];
 }
+/* ETA_REFRESH_END */
 </script>
 <script>
 "use strict";
@@ -892,11 +1115,39 @@ var state = {
 };
 var favourites = store.get("favourites", []);
 var recents = store.get("recents", []);
+if (!Array.isArray(favourites)) favourites = [];
+if (!Array.isArray(recents)) recents = [];
 
 function favKey(f){
   return f.type === "mtr" ? "mtr:" + f.line + ":" + f.sta
     : ["bus", f.co, f.route, f.st || "1", f.stopId, f.bound].join(":");
 }
+/* 舊版本／損壞嘅 localStorage 可能有無效代號或重複收藏，載入時清走，
+   避免無效 line/sta 令收藏頁出錯或重複打 API。 */
+(function sanitizeSaved(){
+  var seen = {}, favChanged = false;
+  favourites = favourites.filter(function(f){
+    var ok = !!f && typeof f === "object" && (f.type === "mtr"
+      ? isValidMtrPair(f.line, f.sta)
+      : ((f.co === "KMB" || f.co === "CTB") && !!f.route && !!f.stopId &&
+         (f.bound === "O" || f.bound === "I")));
+    if (!ok){ favChanged = true; return false; }
+    var k = favKey(f);
+    if (seen[k]){ favChanged = true; return false; }
+    seen[k] = 1;
+    return true;
+  });
+  if (favChanged) store.set("favourites", favourites);
+  var recChanged = false;
+  recents = recents.filter(function(r){
+    var ok = !!r && typeof r === "object" && (r.kind === "mtr"
+      ? isValidMtrPair(r.line, r.sta)
+      : (r.kind === "bus" && (r.co === "KMB" || r.co === "CTB") && !!r.route));
+    if (!ok) recChanged = true;
+    return ok;
+  }).slice(0, 8);
+  if (recChanged) store.set("recents", recents);
+})();
 function isFav(f){ var k = favKey(f); return favourites.some(function(x){ return favKey(x) === k; }); }
 function toggleFav(f){
   var k = favKey(f);
@@ -963,16 +1214,67 @@ function ensureFavNames(){
 function coColor(co){ return co === "KMB" ? "var(--kmb)" : "var(--ctb)"; }
 
 /* ============ ETA 面板渲染 ============ */
+/* 港鐵錯誤原因（繁英）：分清限流／網絡／API／資料缺失／特別安排，唔顯示 raw code */
+function mtrReasonHTML(status){
+  if (!status || !status.kind || status.kind === "updating") return "";
+  if (status.kind === "rate"){
+    var retryAt = status.retryAt || (Date.now() + 1000);
+    var sec = Math.max(1, Math.ceil((retryAt - Date.now()) / 1000));
+    var parts = t("mtrRateLimited").split("{sec}");
+    return esc(parts[0]) + '<span data-mtr-countdown="' + retryAt + '">' + sec + "</span>" +
+      esc(parts[1] || "");
+  }
+  var key = status.kind === "network" ? "mtrNetworkError"
+    : status.kind === "absence" ? "mtrAbsence"
+    : status.kind === "special" ? "mtrSpecial" : "mtrApiError";
+  var html = esc(t(key));
+  if (status.kind === "special" && status.url)
+    html += ' <a href="' + esc(status.url) + '" target="_blank" rel="noopener">' +
+      esc(t("mtrAlertInfo")) + "</a>";
+  return html;
+}
+/* 有舊數據時嘅狀態行：更新緊／自動再試原因／最後成功時間／舊數據警告 */
+function mtrStatusHTML(cur){
+  if (!cur) return "";
+  var parts = [], warn = false;
+  var pending = cur.pending, error = cur.error;
+  var pendingReason = pending && pending.kind && pending.kind !== "updating";
+  if (pendingReason){ parts.push(mtrReasonHTML(pending)); warn = true; }
+  else if (error){ parts.push(mtrReasonHTML(error)); warn = true; }
+  else if (cur.updating && !cur.data) parts.push(esc(t("mtrUpdating")));
+  if (cur.data && cur.ts){
+    if (Date.now() - cur.ts > MTR_STALE_MS){
+      parts.push(esc(t("mtrOldData", {time:fmtClock(cur.ts)}))); warn = true;
+    } else if (pendingReason || error || cur.restored){
+      parts.push(esc(t("mtrLastGood", {time:fmtClock(cur.ts)})));
+    }
+  }
+  if (!parts.length) return "";
+  return '<div class="eta-status' + (warn ? " warn" : "") + '" role="status">' +
+    parts.join(" ") + "</div>";
+}
+function futureTrains(trains){
+  var cutoff = Date.now() - 90000; /* 已開出超過分半鐘嘅舊班次唔好再扮「即將到站」 */
+  return (trains || []).filter(function(tr){ return tr.ts >= cutoff; });
+}
 function etaPanelHTML(key){
   var cur = etaStore[key];
-  if (!cur || (!cur.data && !cur.error)) return '<div class="loading">' + esc(t("loadingEta")) + '</div>';
+  var isMtr = key.indexOf("mtr:") === 0;
+  if (!cur || (!cur.data && !cur.error)){
+    if (isMtr && cur && cur.pending && cur.pending.kind !== "updating")
+      return mtrStatusHTML(cur) + '<div class="loading">' + esc(t("loadingEta")) + "</div>";
+    return '<div class="loading">' + esc(t("loadingEta")) + "</div>";
+  }
   if (!cur.data){
+    if (isMtr)
+      return '<div class="panel-error">' + mtrReasonHTML(cur.error) +
+        '<button data-retry="' + esc(key) + '">' + esc(t("retry")) + "</button></div>";
     return '<div class="panel-error">' + esc(t("etaError")) + esc(liveFetchHint()) +
       '<button data-retry="' + esc(key) + '">' + esc(t("retry")) + "</button></div>";
   }
   var d = cur.data;
   if (d.kind === "bus") return busEtaHTML(d.list);
-  return mtrEtaCompactHTML(d);
+  return mtrStatusHTML(cur) + mtrEtaCompactHTML(d);
 }
 function busEtaHTML(list){
   var withTime = list.filter(function(e){ return e.ts; });
@@ -1002,9 +1304,10 @@ function dirHeading(trains){
   return dests.length ? t("to", {dest:dests.join(isEN() ? " / " : "／")}) : t("thisDirection");
 }
 function mtrEtaCompactHTML(d){
-  function row(trains){
+  function row(allTrains){
+    var trains = futureTrains(allTrains);
     if (!trains.length)
-      return '<div class="dir-row"><div class="dir-name">' + esc(t("thisDirection")) + '</div><div class="dir-etas"><span class="rest">' + esc(t("noService")) + "</span></div></div>";
+      return '<div class="dir-row"><div class="dir-name">' + esc(dirHeading(allTrains)) + '</div><div class="dir-etas"><span class="rest">' + esc(t("noService")) + "</span></div></div>";
     var first = trains[0], lab = minLabel(first.ts);
     var rest = trains.slice(1, 3).map(function(tr){
       var l = minLabel(tr.ts);
@@ -1032,45 +1335,62 @@ function bindRetryButtons(){
   });
 }
 
-/* 目前畫面需要邊啲 ETA */
+/* 目前畫面需要邊啲 ETA（同一 key 去重；港鐵請求喺 fetchMtrEta 入面排隊錯開） */
 function visibleEtaJobs(){
-  var jobs = [];
+  var jobs = [], seen = {};
+  function addJob(key, fetcher){
+    if (seen[key]) return;
+    seen[key] = 1;
+    jobs.push({key:key, fetch:fetcher});
+  }
   if (state.query) return jobs;
   if (state.tab === "fav"){
     favourites.forEach(function(f){
-      if (f.type === "mtr") jobs.push({key:mtrEtaKey(f.line, f.sta), fetch:function(){ return fetchMtrEta(f.line, f.sta); }});
-      else jobs.push({key:busEtaKey(f), fetch:(function(ff){ return function(){ return fetchBusEta(ff); }; })(f)});
+      if (f.type === "mtr"){
+        (function(line, sta){
+          addJob(mtrEtaKey(line, sta), function(onStatus){ return fetchMtrEta(line, sta, onStatus); });
+        })(f.line, f.sta);
+      } else {
+        (function(ff){ addJob(busEtaKey(ff), function(){ return fetchBusEta(ff); }); })(f);
+      }
     });
   } else if (state.tab === "bus" && state.busDetail && state.expandedStop != null){
     var d = state.busDetail;
     var stop = (d.stops || []).filter(function(s){ return Number(s.seq) === Number(state.expandedStop); })[0];
     if (stop){
       var f = {co:d.co, route:d.route, bound:d.bound, st:d.st, stopId:stop.stop, seq:stop.seq, dest:d.dest, destEn:d.destEn};
-      jobs.push({key:busEtaKey(f), fetch:function(){ return fetchBusEta(f); }});
+      addJob(busEtaKey(f), function(){ return fetchBusEta(f); });
     }
   } else if (state.tab === "mtr" && state.mtrDetail){
     var m = state.mtrDetail;
-    jobs.push({key:mtrEtaKey(m.line, m.sta), fetch:function(){ return fetchMtrEta(m.line, m.sta); }});
+    addJob(mtrEtaKey(m.line, m.sta),
+      function(onStatus){ return fetchMtrEta(m.line, m.sta, onStatus); });
   }
   return jobs;
 }
-var refreshing = false;
+var refreshing = false, refreshCount = 0;
 function refreshVisible(force){
+  if (document.hidden && !force) return Promise.resolve([]); /* 背景分頁唔刷新 */
   var jobs = visibleEtaJobs();
-  if (!jobs.length) return Promise.resolve();
-  if (refreshing && !force) return Promise.resolve();
-  refreshing = true;
+  if (!jobs.length) return Promise.resolve([]);
+  if (refreshing && !force) return Promise.resolve([]);
+  refreshing = true; refreshCount++;
   var btn = $("#refreshBtn"); btn.classList.add("spinning");
   var mtrKey = state.mtrDetail ? mtrEtaKey(state.mtrDetail.line, state.mtrDetail.sta) : null;
   var mtrEntryBefore = mtrKey ? etaStore[mtrKey] : null;
   return Promise.all(jobs.map(function(j){ return refreshEta(j.key, j.fetch, force); }))
-    .then(function(){
+    .then(function(entries){
       paintEtaPanels();
       /* 港鐵詳情頁唔係 panel，要成版重畫先見到新班次（數據有變先畫，避免循環） */
       if (mtrKey && state.tab === "mtr" && state.mtrDetail && !state.query &&
           etaStore[mtrKey] && etaStore[mtrKey] !== mtrEntryBefore) render();
+      return entries;
     })
-    .then(function(){ refreshing = false; btn.classList.remove("spinning"); });
+    .then(function(entries){
+      refreshCount--;
+      if (refreshCount <= 0){ refreshCount = 0; refreshing = false; btn.classList.remove("spinning"); }
+      return entries;
+    });
 }
 
 /* ============ 收藏頁 ============ */
@@ -1574,8 +1894,9 @@ function openMtrStation(line, sta){
   pushRecent({kind:"mtr", line:line, sta:sta, label:stationLabel(sta) + " · " + lineName(MTR_LINE[line])});
   render();
 }
-function mtrDirCardHTML(trains, isdelay){
-  var head = '<h2>' + esc(dirHeading(trains)) +
+function mtrDirCardHTML(allTrains, isdelay){
+  var trains = futureTrains(allTrains);
+  var head = '<h2>' + esc(dirHeading(allTrains)) +
     (isdelay ? '<span class="delay-tag">' + esc(t("delay")) + "</span>" : "") + "</h2>";
   if (!trains.length) return '<section class="card dir-card">' + head + '<div class="no-service">' + esc(t("noTrains")) + "</div></section>";
   return '<section class="card dir-card">' + head + trains.map(function(tr){
@@ -1598,13 +1919,17 @@ function renderMtrDetail(){
     '<button class="star-btn' + (isFav(fav) ? " on" : "") + '" data-fav-mtr="1" aria-label="' +
     esc(t(isFav(fav) ? "unfavAria" : "favAria", {name:stationLabel(m.sta)})) + '">' + STAR_SVG + "</button></div>";
   var cur = etaStore[mtrEtaKey(m.line, m.sta)];
-  if (!cur || (!cur.data && !cur.error))
-    return html + '<div class="card" style="padding:6px 16px"><div class="loading">' + esc(t("loadingTrains")) + "</div></div>";
+  if (!cur || (!cur.data && !cur.error)){
+    var status = cur ? mtrStatusHTML(cur) : "";
+    return html + (status || "") +
+      '<div class="card" style="padding:6px 16px"><div class="loading">' + esc(t("loadingTrains")) + "</div></div>";
+  }
   if (!cur.data)
     return html + '<div class="card empty"><div class="big">' + esc(t("trainsError")) + "</div>" +
-      "<p>" + esc(liveFetchHint()) + "</p>" +
+      "<p>" + mtrReasonHTML(cur.error) + "</p>" +
       '<div class="btn-row"><button class="btn" data-retry-mtr="1">' + esc(t("retry")) + "</button></div></div>";
-  return html + mtrDirCardHTML(cur.data.up, cur.data.isdelay) + mtrDirCardHTML(cur.data.down, cur.data.isdelay);
+  return html + mtrStatusHTML(cur) +
+    mtrDirCardHTML(cur.data.up, cur.data.isdelay) + mtrDirCardHTML(cur.data.down, cur.data.isdelay);
 }
 
 /* ============ 統一搜尋 ============ */
@@ -1895,9 +2220,10 @@ $("#clearSearch").addEventListener("click", function(){
   $("#searchInput").focus();
 });
 $("#refreshBtn").addEventListener("click", function(){
-  refreshVisible(true).then(function(){
+  refreshVisible(true).then(function(entries){
     if (state.tab === "mtr" && state.mtrDetail && !state.query) render();
-    toast(t("updatedToast"));
+    var failed = (entries || []).some(function(e){ return e && e.error; });
+    toast(failed ? t("etaError") : t("updatedToast"));
   });
 });
 ["fav","bus","mtr"].forEach(function(t){
@@ -1907,6 +2233,10 @@ $("#refreshBtn").addEventListener("click", function(){
 /* ============ 時鐘、倒數、自動刷新 ============ */
 function tickClock(){
   $("#hkClock").textContent = hkClockFmt.format(new Date());
+  $all("[data-mtr-countdown]").forEach(function(el){
+    var sec = Math.max(1, Math.ceil((Number(el.getAttribute("data-mtr-countdown")) - Date.now()) / 1000));
+    if (el.textContent !== String(sec)) el.textContent = String(sec);
+  });
 }
 tickClock();
 setInterval(tickClock, 1000);
@@ -1920,8 +2250,8 @@ setInterval(function(){
     if (unit) unit.style.display = lab.soon ? "none" : "";
   });
 }, 10000);
-/* 自動刷新：巴士約 45 秒、港鐵約 25 秒（refreshEta 內按類型判斷）；
-   切去背景暫停，返嚟即刻更新。 */
+/* 自動刷新：巴士約 45 秒、港鐵約 30 秒（refreshEta 內按類型判斷）；
+   切去背景暫停，返嚟即刻更新。失敗後等 nextRetryAt，唔密打 API。 */
 setInterval(function(){
   if (document.hidden) return;
   var before = state.mtrDetail ? etaStore[mtrEtaKey(state.mtrDetail.line, state.mtrDetail.sta)] : null;
