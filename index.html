@@ -4,7 +4,16 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
-<link rel="icon" href="data:," />
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef2f5" />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c141b" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="交通到站" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192" />
 <title>香港交通到站</title>
 <meta name="description" content="九巴、龍運、城巴同港鐵即時到站時間，數據來自 data.gov.hk 開放數據。" />
 <script>
@@ -13,6 +22,9 @@ try{
   var _th = JSON.parse(localStorage.getItem("hketa.theme") || '"system"');
   if (["light","dark","system"].indexOf(_th) < 0) _th = "system";
   document.documentElement.dataset.theme = _th;
+  var _dark = _th === "dark" || (_th === "system" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+  var _tc = document.querySelectorAll('meta[name="theme-color"]');
+  for (var _i = 0; _i < _tc.length; _i++) _tc[_i].setAttribute("content", _dark ? "#0c141b" : "#eef2f5");
   var _lg = JSON.parse(localStorage.getItem("hketa.lang") || '"tc"');
   document.documentElement.lang = _lg === "en" ? "en" : "zh-Hant-HK";
 }catch(e){ document.documentElement.dataset.theme = "system"; }
@@ -48,15 +60,15 @@ try{
 :root[data-theme="system"]{color-scheme:light dark}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);
+body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink);
   font-family:"PingFang HK","PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,-apple-system,"Segoe UI",sans-serif;
   font-size:16px;line-height:1.45;}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:2.25rem}
 button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.wrap{max-width:880px;margin:0 auto;padding:0 14px}
+.wrap{max-width:880px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right,0px)) 0 max(14px,env(safe-area-inset-left,0px))}
 
 /* header */
-header{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 88%,transparent);
+header{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top,0px);background:color-mix(in srgb,var(--bg) 88%,transparent);
   backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .head-row{display:flex;align-items:center;gap:10px;padding:10px 0 8px}
 .clock{font-size:1.35rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em;line-height:1.1}
@@ -298,7 +310,7 @@ h1.view-title{font-size:1.3rem;margin:2px 0 4px}
 nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:40;background:color-mix(in srgb,var(--card) 94%,transparent);
   backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);
   padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
-nav.bottom .wrap{display:flex;padding:0 14px}
+nav.bottom .wrap{display:flex;padding:0 max(14px,env(safe-area-inset-right,0px)) 0 max(14px,env(safe-area-inset-left,0px))}
 nav.bottom button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 8px;
   color:var(--muted);font-weight:600;font-size:.85rem;min-height:58px}
 nav.bottom button svg{width:23px;height:23px}
@@ -310,6 +322,22 @@ footer a{color:var(--blue)}
   background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;font-size:.92rem;
   opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;max-width:92vw;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+/* PWA 安裝入口（頁尾）同新版提示 */
+.install-row{margin-top:14px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.install-row[hidden],#installBtn[hidden],#iosInstallHint[hidden]{display:none}
+#iosInstallHint{margin:0;max-width:30em}
+.update-bar{position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(148px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:50;
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;
+  background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;
+  box-shadow:var(--shadow);padding:10px 14px;max-width:min(92vw,560px);font-weight:600;font-size:.92rem;text-align:center}
+.update-bar[hidden]{display:none}
+.update-bar button{border-radius:999px;padding:7px 16px;min-height:40px;font-weight:700}
+#updateReloadBtn{background:var(--blue);color:var(--on-blue)}
+#updateDismissBtn{background:var(--blue-soft);color:var(--blue-dark)}
+@media (display-mode:standalone),(display-mode:fullscreen){
+  .install-row{display:none}
+}
 </style>
 </head>
 <body>
@@ -356,6 +384,10 @@ footer a{color:var(--blue)}
     <a id="footerMtr" href="https://data.gov.hk/en-data/dataset/mtr-data2-nexttrain-data" target="_blank" rel="noopener">港鐵</a>
     <span id="footerSourceNote">（data.gov.hk 開放數據）</span><br><span id="footerDisclaimer">到站時間為營運商預測，實際以現場為準。</span>
     <span id="indexNote"></span>
+    <div class="install-row" id="installRow" hidden>
+      <button type="button" class="btn secondary" id="installBtn" hidden>安裝到主畫面</button>
+      <p id="iosInstallHint" hidden>想全螢幕用？撳 Safari 分享掣，再揀「加入主畫面」，之後由主畫面開就無瀏覽器工具列。</p>
+    </div>
   </footer>
 </main>
 
@@ -373,6 +405,11 @@ footer a{color:var(--blue)}
   </div>
 </nav>
 <div class="toast" id="toast" role="status"></div>
+<div class="update-bar" id="updateBar" role="status" hidden>
+  <span id="updateBarText">有新版本可用，重新整理就可以用最新版。</span>
+  <button type="button" id="updateReloadBtn">重新整理</button>
+  <button type="button" id="updateDismissBtn">稍後再算</button>
+</div>
 <script>
 "use strict";
 /* ============ 港鐵路線／車站對照表（代號、繁中、英文） ============ */
@@ -407,6 +444,8 @@ tc:{
   langGroup:"語言 / Language", themeGroup:"深淺色選擇", themeLight:"淺色", themeDark:"深色", themeSystem:"系統",
   tabFav:"收藏", tabBus:"巴士", tabMtr:"港鐵", navLabel:"主要分頁",
   footerData:"即時數據：", footerSource:"（data.gov.hk 開放數據）", footerDisclaimer:"到站時間為營運商預測，實際以現場為準。",
+  installApp:"安裝到主畫面", iosInstallHint:"想全螢幕用？撳 Safari 分享掣，再揀「加入主畫面」，之後由主畫面開就無瀏覽器工具列。",
+  swUpdate:"有新版本可用，重新整理就可以用最新版。", swReload:"重新整理", swLater:"稍後再算",
   indexNote:"路線搜尋用內嵌索引（{date} 由官方 API 生成），班次同站序即時向營運商攞。",
   arriving:"即將到站", minUnit:"分鐘", minShort:"分", retry:"再試一次",
   loadingEta:"載入到站時間…", etaError:"暫時攞唔到到站時間。", noService:"暫無班次",
@@ -459,6 +498,8 @@ en:{
   langGroup:"Language / 語言", themeGroup:"Light or dark theme", themeLight:"Light", themeDark:"Dark", themeSystem:"System",
   tabFav:"Saved", tabBus:"Bus", tabMtr:"MTR", navLabel:"Main tabs",
   footerData:"Live data: ", footerSource:"(data.gov.hk open data)", footerDisclaimer:"Arrival times are operator estimates; actual times may vary.",
+  installApp:"Install on Home Screen", iosInstallHint:"For full screen, tap Safari\u2019s Share button, then \u201cAdd to Home Screen\u201d, and open it from your Home Screen.",
+  swUpdate:"A new version is available. Refresh to use the latest.", swReload:"Refresh", swLater:"Later",
   indexNote:"Route search uses a built-in index (generated {date} from the official APIs); departures and stop sequences are fetched live from the operators.",
   arriving:"Arriving", minUnit:"min", minShort:"min", retry:"Try again",
   loadingEta:"Loading arrival times…", etaError:"Arrival times are unavailable right now. ", noService:"No departures",
@@ -560,6 +601,12 @@ function applyChrome(){
   $("#footerMtr").textContent = t("mtrName");
   $("#footerSourceNote").textContent = t("footerSource");
   $("#footerDisclaimer").textContent = t("footerDisclaimer");
+  $("#installBtn").textContent = t("installApp");
+  $("#iosInstallHint").textContent = t("iosInstallHint");
+  $("#updateBarText").textContent = t("swUpdate");
+  $("#updateReloadBtn").textContent = t("swReload");
+  $("#updateDismissBtn").textContent = t("swLater");
+  syncThemeColor();
   if (typeof ROUTE_INDEX_DATE !== "undefined")
     $("#indexNote").textContent = " " + t("indexNote", {date:ROUTE_INDEX_DATE});
 }
@@ -2265,6 +2312,100 @@ setInterval(function(){
 document.addEventListener("visibilitychange", function(){
   if (!document.hidden) refreshVisible(false);
 });
+
+/* ============ PWA：theme-color 同步、安裝入口、Service Worker ============ */
+function resolvedDark(){
+  if (THEME === "dark") return true;
+  if (THEME === "light") return false;
+  return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+}
+function syncThemeColor(){
+  var color = resolvedDark() ? "#0c141b" : "#eef2f5";
+  $all('meta[name="theme-color"]').forEach(function(m){ m.setAttribute("content", color); });
+}
+if (window.matchMedia){
+  var darkMq = window.matchMedia("(prefers-color-scheme: dark)");
+  if (darkMq.addEventListener) darkMq.addEventListener("change", syncThemeColor);
+  else if (darkMq.addListener) darkMq.addListener(syncThemeColor);
+}
+function isInstalledPwa(){
+  try{
+    if (window.navigator.standalone === true) return true;
+    if (window.matchMedia && (window.matchMedia("(display-mode: standalone)").matches ||
+        window.matchMedia("(display-mode: fullscreen)").matches)) return true;
+  }catch(e){}
+  return false;
+}
+var deferredInstallPrompt = null;
+function refreshInstallEntry(){
+  var row = $("#installRow"), btn = $("#installBtn"), hint = $("#iosInstallHint");
+  if (!row || !btn || !hint) return;
+  if (isInstalledPwa()){ row.hidden = true; btn.hidden = true; hint.hidden = true; return; }
+  var ua = navigator.userAgent || "";
+  var isIos = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+  btn.hidden = !deferredInstallPrompt;
+  hint.hidden = !(isIos && isSafari && !deferredInstallPrompt);
+  row.hidden = btn.hidden && hint.hidden;
+}
+window.addEventListener("beforeinstallprompt", function(e){
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  refreshInstallEntry();
+});
+window.addEventListener("appinstalled", function(){
+  deferredInstallPrompt = null;
+  refreshInstallEntry();
+});
+$("#installBtn").addEventListener("click", function(){
+  if (!deferredInstallPrompt) return;
+  var promptEvent = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  promptEvent["prompt"](); /* BeforeInstallPromptEvent 嘅原生安裝彈窗，唔係 window 對話框 */
+  if (promptEvent.userChoice)
+    promptEvent.userChoice.then(function(){ refreshInstallEntry(); }, function(){ refreshInstallEntry(); });
+  else refreshInstallEntry();
+});
+refreshInstallEntry();
+
+/* Service Worker：只喺 https 頂層頁面註冊（例如 GitHub Pages 子路徑，scope 跟相對路徑）；
+   file:// 同嵌入環境（Muse 空間 iframe）靜默跳過，唔報錯、唔影響即時數據。 */
+var waitingWorker = null, swReloadRequested = false, swReloading = false;
+function showSwUpdate(worker){
+  if (worker) waitingWorker = worker;
+  var bar = $("#updateBar");
+  if (bar) bar.hidden = false;
+}
+$("#updateDismissBtn").addEventListener("click", function(){ $("#updateBar").hidden = true; });
+$("#updateReloadBtn").addEventListener("click", function(){
+  swReloadRequested = true;
+  if (waitingWorker){
+    try{ waitingWorker.postMessage({type:"SKIP_WAITING"}); }catch(e){}
+    setTimeout(function(){ if (!swReloading) location.reload(); }, 1200);
+  } else location.reload();
+});
+(function registerServiceWorker(){
+  try{
+    if (!("serviceWorker" in navigator)) return;
+    if (location.protocol !== "https:") return;
+    if (window.self !== window.top) return;
+  }catch(e){ return; }
+  navigator.serviceWorker.addEventListener("controllerchange", function(){
+    if (!swReloadRequested || swReloading) return;
+    swReloading = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register("sw.js").then(function(reg){
+    if (reg.waiting && navigator.serviceWorker.controller) showSwUpdate(reg.waiting);
+    reg.addEventListener("updatefound", function(){
+      var installing = reg.installing;
+      if (!installing) return;
+      installing.addEventListener("statechange", function(){
+        if (installing.state === "installed" && navigator.serviceWorker.controller) showSwUpdate(installing);
+      });
+    });
+  }).catch(function(){ /* 無 sw.js 嘅環境靜默跳過 */ });
+})();
 
 /* ============ 啟動 ============ */
 applyChrome();

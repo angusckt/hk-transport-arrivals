@@ -20,6 +20,18 @@ A mobile-first, single-file HTML web app showing real-time arrivals for Hong Kon
 
 Open `index.html` in a browser, or deploy this repository to any static hosting service (such as GitHub Pages). An internet connection is required for live arrivals and map tiles.
 
+## 安裝為 PWA | Install as a PWA
+
+部署到 HTTPS（例如 GitHub Pages）後，可安裝到手機主畫面並以全螢幕開啟：
+
+- Android Chrome：開啟網頁後按「安裝到主畫面」，或用瀏覽器選單的「安裝應用程式」
+- iOS Safari：按「分享」→「加入主畫面」
+
+When served over HTTPS (such as GitHub Pages), the app can be installed to the home screen and opens full-screen:
+
+- Android Chrome: tap "Install" in the app, or "Install app" in the browser menu
+- iOS Safari: Share → "Add to Home Screen"
+
 ## 資料來源 | Data sources
 
 - 九巴／龍運即時到站：<https://data.gov.hk/en-data/dataset/hk-td-tis_21-etakmb>
