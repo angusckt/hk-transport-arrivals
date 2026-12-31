@@ -113,14 +113,29 @@ main{padding:16px 0 calc(104px + max(env(safe-area-inset-bottom,0px),var(--botto
 h1.view-title{font-size:1.3rem;margin:2px 0 4px}
 .view-sub{color:var(--muted);font-size:.9rem;margin:0 0 14px}
 .banner{display:none;background:var(--warn-soft);color:var(--warn);font-weight:600;border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);
-  border-radius:10px;padding:9px 12px;font-size:.88rem;margin-bottom:12px}
+  border-radius:10px;padding:9px 12px;font-size:min(.88rem,16px);margin-bottom:12px}
 .banner.show{display:block}
+.embedded-banner{background:var(--blue-soft);color:var(--blue-dark);border:1px solid var(--line);
+  border-radius:10px;padding:9px 12px;font-size:min(.9rem,16px);font-weight:600;margin-bottom:12px;line-height:1.55;text-align:left}
+.embedded-banner[hidden]{display:none}
+.embedded-banner a{color:inherit;font-weight:800;white-space:nowrap}
 .note{background:var(--blue-soft);color:var(--blue-dark);border:1px solid var(--line);
-  border-radius:10px;padding:9px 12px;font-size:.88rem;font-weight:600;margin-bottom:12px;line-height:1.55}
+  border-radius:10px;padding:9px 12px;font-size:min(.88rem,16px);font-weight:600;margin-bottom:12px;line-height:1.55}
 .note button{font-weight:700;text-decoration:underline;color:inherit;padding:4px 6px;min-height:36px}
+.note a{font-weight:800;color:inherit}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
 .empty{padding:34px 22px;text-align:center}
-.empty .big{font-size:1.12rem;font-weight:700;margin-bottom:6px}
+.empty .big{font-size:min(1.12rem,20px);font-weight:700;margin-bottom:6px}
+/* 即時數據攞唔到：細卡、靠左，字體最多放大到「大」，特大都唔會霸版 */
+.live-error{font-size:min(1rem,18px);line-height:1.55;text-align:left;padding:18px}
+.live-error-title{font-size:min(1.12rem,20px);font-weight:800;line-height:1.35;margin-bottom:6px}
+.live-error p{margin:0 0 6px}
+.live-error-detail{color:var(--muted)}
+.live-error-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.live-error .btn{font-size:min(.95rem,17px);text-decoration:none;justify-content:center}
+.live-error.compact{background:var(--warn-soft);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);
+  border-radius:11px;padding:13px 14px}
+.live-error.compact .btn{padding:7px 13px;min-height:40px}
 .empty p{color:var(--muted);margin:0 auto 16px;max-width:26em}
 .btn{display:inline-flex;align-items:center;gap:7px;background:var(--blue);color:var(--on-blue);font-weight:600;
   padding:10px 18px;border-radius:999px;min-height:44px}
@@ -164,7 +179,7 @@ h1.view-title{font-size:1.3rem;margin:2px 0 4px}
 .loading::before{content:"";width:16px;height:16px;border-radius:50%;border:2.5px solid var(--line);
   border-top-color:var(--blue);animation:spin .8s linear infinite;flex:none}
 @media (prefers-reduced-motion:reduce){.loading::before{animation:none}}
-.panel-error{color:var(--warn);font-size:.92rem;padding:6px 0}
+.panel-error{color:var(--warn);font-size:min(.92rem,16.5px);padding:6px 0;text-align:left}
 .panel-error button{color:var(--blue);font-weight:700;text-decoration:underline;padding:4px 6px;min-height:36px}
 .eta-status{background:var(--blue-soft);color:var(--blue-dark);border-radius:9px;padding:7px 10px;
   font-size:.85rem;font-weight:600;line-height:1.5;margin-bottom:9px}
@@ -430,6 +445,10 @@ footer a{color:var(--blue)}
 
 <main class="wrap">
   <div class="banner" id="banner" role="status"></div>
+  <div class="embedded-banner" id="embeddedBanner" role="status" hidden>
+    <span id="embeddedBannerText"></span>
+    <a id="embeddedBannerLink" href="https://hk-transport-arrivals.vercel.app/" target="_blank" rel="noopener"></a>
+  </div>
   <div id="view"></div>
   <footer>
     <span id="footerDataLabel">即時數據：</span><a id="footerKmb" href="https://data.gov.hk/en-data/dataset/hk-td-tis_21-etakmb" target="_blank" rel="noopener">九巴／龍運</a> ·
@@ -548,7 +567,12 @@ tc:{
   mtrAlertInfo:"港鐵服務資訊",
   mtrLastGood:"以下係 {time} 最後成功更新嘅班次。",
   mtrOldData:"以下係 {time} 嘅舊數據，可能已經唔準確。",
-  liveHint:"可能係網絡問題，或者呢個 App 空間環境封鎖咗向營運商攞即時數據嘅請求；用匯出嘅單一 HTML 檔喺手機瀏覽器開，即時班次通常可以正常顯示。",
+  embeddedBanner:"提示：喺 Muse app 入面請用「即時版」；呢個版本適合公開網址／HTML 檔使用。",
+  openPublic:"開公開版",
+  liveErrorTitleEmbedded:"呢個版本喺 Muse app 入面攞唔到即時班次",
+  liveErrorTitle:"暫時攞唔到即時班次",
+  liveErrorBody:"請改用「香港交通到站即時版」空間，或者開公開版。",
+  liveErrorBodyOffline:"可能係網絡問題。請再試一次，或者開公開版。",
   favTitle:"收藏", favSubEmpty:"常用車站放喺度，一開就睇到下一班。", favEmptyTitle:"未有收藏車站",
   favEmptyBody:"去「巴士」搜尋路線、揀啱方向同車站，或者去「港鐵」揀綫同車站，撳星星就可以收藏，之後喺呢度即時睇到站時間。",
   searchBusRoutes:"搜尋巴士路線", chooseMtrStation:"揀港鐵站", favSub:"即時到站時間，自動更新。", recent:"最近開啟",
@@ -569,7 +593,7 @@ tc:{
   mapNote:"撳站點或者下面站名可以互相定位，紫色係已選站。連線係站與站之間嘅直線連接，唔係實際行車路線。",
   shownStops:"已顯示 {shown}/{total} 站", loadingShownStops:"載入站位置… 已顯示 {shown}/{total} 站",
   restNoCoords:"，其餘站未有座標",
-  tileFail:"地圖圖磚載入唔到，可能係 App 空間封鎖咗外部請求；站點位置照常標示。用匯出嘅 HTML 檔喺手機瀏覽器開，地圖通常可以正常顯示。",
+  tileFail:"地圖圖磚載入唔到；站點位置照常標示。喺 Muse app 入面請用「即時版」，或者開公開版／HTML 檔。",
   stopSeq:"第 {seq} 站", startTag:"起", endTag:"終", loadingStopName:"載入站名…",
   directionLabel:"選擇方向", fromOrig:"由 {orig} 開出", serviceType:"班次類型：",
   normalService:"正常班次", specialService:"特別班次 {n}",
@@ -621,7 +645,12 @@ en:{
   mtrAlertInfo:"MTR service information",
   mtrLastGood:"Showing departures last updated successfully at {time}.",
   mtrOldData:"Showing old data from {time}; it may no longer be accurate.",
-  liveHint:"This may be a network problem, or this app space may be blocking live requests to the operators. Opening the exported single HTML file in your phone browser usually shows live departures normally.",
+  embeddedBanner:"Tip: In the Muse app, please use the live version. This version is for the public website / HTML file.",
+  openPublic:"Open public version",
+  liveErrorTitleEmbedded:"This version can\u2019t load live departures in the Muse app",
+  liveErrorTitle:"Live departures are unavailable right now",
+  liveErrorBody:"Please use the \u201c香港交通到站即時版\u201d (live) space, or open the public version.",
+  liveErrorBodyOffline:"This may be a network problem. Try again, or open the public version.",
   favTitle:"Saved", favSubEmpty:"Keep your regular stops here and see the next departure at a glance.", favEmptyTitle:"No saved stops yet",
   favEmptyBody:"Search for a bus route and choose a direction and stop, or pick an MTR line and station, then tap the star to save it here with live arrival times.",
   searchBusRoutes:"Search bus routes", chooseMtrStation:"Choose an MTR station", favSub:"Live arrival times, updated automatically.", recent:"Recently opened",
@@ -642,7 +671,7 @@ en:{
   mapNote:"Tap a marker or a stop name below to locate each other; the selected stop is purple. Lines connect stops directly and are not the actual driving route.",
   shownStops:"Showing {shown}/{total} stops", loadingShownStops:"Loading stop locations… showing {shown}/{total} stops",
   restNoCoords:"; the remaining stops have no coordinates",
-  tileFail:"Map tiles could not load, possibly because this app space blocks external requests; stop markers are still shown. Opening the exported HTML file in your phone browser usually displays the map normally.",
+  tileFail:"Map tiles could not load; stop markers are still shown. In the Muse app, please use the live version, or open the public version / HTML file.",
   stopSeq:"Stop {seq}", startTag:"S", endTag:"E", loadingStopName:"Loading stop name…",
   directionLabel:"Choose direction", fromOrig:"From {orig}", serviceType:"Service type: ",
   normalService:"Normal service", specialService:"Special service {n}",
@@ -751,6 +780,13 @@ function applyChrome(){
   $("#favEditorRemove").textContent = t("removeFav");
   $("#favEditorSave").textContent = t("save");
   if (!favEditorState.key) $("#favEditorCancel").textContent = t("cancel");
+  var embeddedBanner = $("#embeddedBanner");
+  if (embeddedBanner){
+    /* 只喺 iframe（例如 Muse app 空間）顯示；公開網站／PWA／HTML 檔頂層開啟就隱藏 */
+    embeddedBanner.hidden = !isEmbedded();
+    $("#embeddedBannerText").textContent = t("embeddedBanner");
+    $("#embeddedBannerLink").textContent = t("openPublic");
+  }
   syncThemeColor();
   if (typeof ROUTE_INDEX_DATE !== "undefined")
     $("#indexNote").textContent = " " + t("indexNote", {date:ROUTE_INDEX_DATE});
@@ -923,7 +959,32 @@ function maybeDirectLookup(q){
     if (state.query.trim().toUpperCase() === q) render();
   });
 }
-function liveFetchHint(){ return t("liveHint"); }
+var PUBLIC_URL = "https://hk-transport-arrivals.vercel.app/";
+var PAGES_URL = "https://angusckt.github.io/hk-transport-arrivals/";
+function isEmbedded(){
+  try { return window.self !== window.top; } catch(e){ return true; }
+}
+function liveFetchHint(){
+  return t(isEmbedded() ? "liveErrorBody" : "liveErrorBodyOffline");
+}
+/* 即時數據攞唔到時嘅細錯誤卡：講明改用即時版／公開版，唔好用大字置中嚇人。
+   detailHTML 由呼叫方負責 esc（港鐵原因本身已係 HTML）。 */
+function liveErrorHTML(retryAttr, detailHTML, compact){
+  var embedded = isEmbedded();
+  var tag = compact ? "div" : "section";
+  return "<" + tag + ' class="' + (compact ? "live-error compact" : "card live-error") + '" role="alert">' +
+    '<div class="live-error-title">' +
+    esc(t(embedded ? "liveErrorTitleEmbedded" : "liveErrorTitle")) + "</div>" +
+    (detailHTML ? '<p class="live-error-detail">' + detailHTML + "</p>" : "") +
+    "<p>" + esc(liveFetchHint()) + "</p>" +
+    '<div class="live-error-actions">' +
+    '<a class="btn" href="' + PUBLIC_URL + '" target="_blank" rel="noopener">' +
+    esc(t("openPublic")) + "</a>" +
+    '<a class="btn secondary" href="' + PAGES_URL + '" target="_blank" rel="noopener">GitHub Pages</a>' +
+    (retryAttr ? '<button type="button" class="btn secondary" ' + retryAttr + ">" +
+      esc(t("retry")) + "</button>" : "") +
+    "</div></" + tag + ">";
+}
 
 /* 車站名稱 cache（九巴同城巴都要逐站攞） */
 var stopNames = store.get("stopNames", {});
@@ -1553,10 +1614,8 @@ function etaPanelHTML(key){
   }
   if (!cur.data){
     if (isMtr)
-      return '<div class="panel-error">' + mtrReasonHTML(cur.error) +
-        '<button data-retry="' + esc(key) + '">' + esc(t("retry")) + "</button></div>";
-    return '<div class="panel-error">' + esc(t("etaError")) + esc(liveFetchHint()) +
-      '<button data-retry="' + esc(key) + '">' + esc(t("retry")) + "</button></div>";
+      return liveErrorHTML('data-retry="' + esc(key) + '"', mtrReasonHTML(cur.error), true);
+    return liveErrorHTML('data-retry="' + esc(key) + '"', esc(t("etaError")), true);
   }
   var d = cur.data;
   if (d.kind === "bus"){
@@ -2345,9 +2404,11 @@ function renderBusDetail(){
     html += serviceHoursHTML(d.co, d.route, d.st === "1" ? d.bound : "",
       boundOrig(meta.bounds[d.bound]));
   if (d.loading) return html + routeMapHTML(d);
-  if (d.errorKey) return html + '<div class="card empty"><div class="big">' +
-    esc(t(d.errorKey) + (d.errorKey === "noStopsThisDir" ? "" : liveFetchHint())) + "</div>" +
-    '<div class="btn-row"><button class="btn" data-reload-stops="1">' + esc(t("retry")) + "</button></div></div>";
+  if (d.errorKey){
+    if (d.errorKey === "noStopsThisDir")
+      return html + '<div class="card empty"><div class="big">' + esc(t(d.errorKey)) + "</div></div>";
+    return html + liveErrorHTML('data-reload-stops="1"', esc(t(d.errorKey)), false);
+  }
   html += routeMapHTML(d);
   var lastSeq = (d.stops || []).reduce(function(m, s){ return Math.max(m, Number(s.seq) || 0); }, 0);
   html += '<div class="card stop-list">' + (d.stops || []).map(function(s){
@@ -2438,9 +2499,8 @@ function renderMtrDetail(){
       '<div class="card" style="padding:6px 16px"><div class="loading">' + esc(t("loadingTrains")) + "</div></div>";
   }
   if (!cur.data)
-    return html + '<div class="card empty"><div class="big">' + esc(t("trainsError")) + "</div>" +
-      "<p>" + mtrReasonHTML(cur.error) + "</p>" +
-      '<div class="btn-row"><button class="btn" data-retry-mtr="1">' + esc(t("retry")) + "</button></div></div>";
+    return html + liveErrorHTML('data-retry-mtr="1"',
+      esc(t("trainsError")) + (mtrReasonHTML(cur.error) ? " " + mtrReasonHTML(cur.error) : ""), false);
   return html + mtrStatusHTML(cur) +
     mtrDirCardHTML(cur.data.up, cur.data.isdelay, m.line, m.sta, "up") +
     mtrDirCardHTML(cur.data.down, cur.data.isdelay, m.line, m.sta, "down");
@@ -2512,6 +2572,7 @@ function renderSearch(){
     var names = failed.map(coShortName).join(t("andJoin"));
     busNote = '<div class="note">' +
       esc(t("routeListStale", {names:names, date:ROUTE_INDEX_DATE}) + liveFetchHint()) +
+      ' <a href="' + PUBLIC_URL + '" target="_blank" rel="noopener">' + esc(t("openPublic")) + "</a>" +
       '<button data-retry-routes="1">' + esc(t("retryUpdate")) + "</button></div>";
   }
   if (!results.length)
