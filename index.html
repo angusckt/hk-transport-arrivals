@@ -449,6 +449,7 @@ tc:{
   indexNote:"路線搜尋用內嵌索引（{date} 由官方 API 生成），班次同站序即時向營運商攞。",
   arriving:"即將到站", minUnit:"分鐘", minShort:"分", retry:"再試一次",
   loadingEta:"載入到站時間…", etaError:"暫時攞唔到到站時間。", noService:"暫無班次", noForecast:"營運商暫無預報",
+  terminus:"終點站", terminusDirection:"終點站方向",
   arrivesAt:"{time} 到站", to:"往 {dest}", thisDirection:"此方向", platform:"{n} 號月台", delay:"服務延誤",
   networkStale:"網絡不穩，暫時顯示上次更新嘅到站時間。",
   mtrUpdating:"更新緊…",
@@ -503,6 +504,7 @@ en:{
   indexNote:"Route search uses a built-in index (generated {date} from the official APIs); departures and stop sequences are fetched live from the operators.",
   arriving:"Arriving", minUnit:"min", minShort:"min", retry:"Try again",
   loadingEta:"Loading arrival times…", etaError:"Arrival times are unavailable right now. ", noService:"No departures", noForecast:"No forecast from operator",
+  terminus:"Terminus", terminusDirection:"End of line",
   arrivesAt:"Arrives {time}", to:"To {dest}", thisDirection:"This direction", platform:"Platform {n}", delay:"Service delay",
   networkStale:"Connection is unstable; showing the last updated arrival times.",
   mtrUpdating:"Updating…",
@@ -950,6 +952,14 @@ function saveMtrEtaCache(key, data, ts){
 }
 /* MTR_ETA_STORE_END */
 
+/* 係咪呢個方向嘅終點站（最後一個 seq）：路線頁即時知，收藏要存埋 lastSeq 先知；
+   舊收藏無 lastSeq 就當唔知，維持「營運商暫無預報」，唔好亂估。 */
+function isTerminusStop(f){
+  if (!f) return false;
+  if (f.isTerminus) return true;
+  var last = f.lastSeq != null ? f.lastSeq : f.totalStops;
+  return !!(f.seq && last && Number(f.seq) === Number(last));
+}
 function fetchBusEta(f){
   var url = f.co === "KMB"
     ? KMB_BASE + "eta/" + encodeURIComponent(f.stopId) + "/" + encodeURIComponent(f.route) + "/" + encodeURIComponent(f.st || "1")
@@ -971,7 +981,7 @@ function fetchBusEta(f){
         return {ts:e.eta ? Date.parse(e.eta) : null, dest:e.dest_tc || f.dest || "",
                 destEn:e.dest_en || f.destEn || "", rmk:e.rmk_tc || "", rmkEn:e.rmk_en || ""};
       });
-    return {kind:"bus", list:list};
+    return {kind:"bus", list:list, isTerminus:isTerminusStop(f)};
   });
 }
 /* MTR_DATA_LAYER_START */
@@ -1325,14 +1335,18 @@ function etaPanelHTML(key){
       '<button data-retry="' + esc(key) + '">' + esc(t("retry")) + "</button></div>";
   }
   var d = cur.data;
-  if (d.kind === "bus") return busEtaHTML(d.list);
-  return mtrStatusHTML(cur) + mtrEtaCompactHTML(d);
+  if (d.kind === "bus") return busEtaHTML(d.list, d.isTerminus);
+  var parts = key.split(":");
+  return mtrStatusHTML(cur) + mtrEtaCompactHTML(d, parts[1], parts[2]);
 }
-function busEtaHTML(list){
+function busEtaHTML(list, isTerminus){
   var withTime = list.filter(function(e){ return e.ts; });
   if (!withTime.length){
-    /* 營運商回空清單（例如變體站）唔代表冇車，唔好寫「暫無班次」；
-       有備註（例如未開出）就顯示備註。 */
+    /* 終點站本身唔會有呢個方向嘅開出班次，寫「終點站」先準；
+       其他站營運商回空清單（例如變體站）唔代表冇車，唔好寫「暫無班次」，
+       有備註（例如未開出）就顯示備註，無就寫「營運商暫無預報」。 */
+    if (isTerminus)
+      return '<div class="no-service">' + esc(t("terminus")) + '</div>';
     var rmk = "";
     for (var i = 0; i < list.length; i++){
       rmk = localized(list[i].rmk, list[i].rmkEn);
@@ -1364,11 +1378,36 @@ function dirHeading(trains){
   });
   return dests.length ? t("to", {dest:dests.join(isEN() ? " / " : "／")}) : t("thisDirection");
 }
-function mtrEtaCompactHTML(d){
-  function row(allTrains){
+/* 方向終點站：UP 往車站清單尾、DOWN 往清單頭（同官方 API 一致，
+   例如荃灣綫中環 DOWN 無車、UP 往荃灣）。
+   分支綫 UP 有兩個終點站：將軍澳綫寶琳／康城、東鐵綫羅湖／落馬洲；
+   有車時標題照用實際目的地，呢度只係無車時補返方向名。 */
+function mtrDirTermini(line, dir){
+  var L = MTR_LINE[line];
+  if (!L || !L.stations.length) return [];
+  if (dir === "down") return [L.stations[0][0]];
+  if (line === "TKL") return ["POA", "LHP"];
+  if (line === "EAL") return ["LOW", "LMC"];
+  return [L.stations[L.stations.length - 1][0]];
+}
+/* 無車方向嘅標題：本站已經係嗰個方向嘅終點站就寫「終點站方向」，
+   否則寫「往{終點站}」，唔好再用「此方向」呢啲無資訊嘅講法。 */
+function mtrEmptyDirHeading(line, sta, dir){
+  var termini = mtrDirTermini(line, dir);
+  if (!termini.length) return t("thisDirection");
+  if (termini.indexOf(sta) >= 0) return t("terminusDirection");
+  return t("to", {dest:termini.map(staName).join(isEN() ? " / " : "／")});
+}
+function mtrDirHeading(allTrains, line, sta, dir){
+  return (allTrains && allTrains.length)
+    ? dirHeading(allTrains)
+    : mtrEmptyDirHeading(line, sta, dir);
+}
+function mtrEtaCompactHTML(d, line, sta){
+  function row(allTrains, dir){
     var trains = futureTrains(allTrains);
     if (!trains.length)
-      return '<div class="dir-row"><div class="dir-name">' + esc(dirHeading(allTrains)) + '</div><div class="dir-etas"><span class="rest">' + esc(t("noService")) + "</span></div></div>";
+      return '<div class="dir-row"><div class="dir-name">' + esc(mtrDirHeading(allTrains, line, sta, dir)) + '</div><div class="dir-etas"><span class="rest">' + esc(t("noService")) + "</span></div></div>";
     var first = trains[0], lab = minLabel(first.ts);
     var rest = trains.slice(1, 3).map(function(tr){
       var l = minLabel(tr.ts);
@@ -1381,7 +1420,7 @@ function mtrEtaCompactHTML(d){
       (rest ? '<span class="rest">| ' + rest + "</span>" : "") + "</div></div>";
   }
   return (d.isdelay ? '<div style="margin-bottom:6px"><span class="delay-tag">' + esc(t("delay")) + "</span></div>" : "") +
-    row(d.up) + row(d.down);
+    row(d.up, "up") + row(d.down, "down");
 }
 function paintEtaPanels(){
   $all("[data-eta-panel]").forEach(function(el){
@@ -1419,7 +1458,9 @@ function visibleEtaJobs(){
     var d = state.busDetail;
     var stop = (d.stops || []).filter(function(s){ return Number(s.seq) === Number(state.expandedStop); })[0];
     if (stop){
-      var f = {co:d.co, route:d.route, bound:d.bound, st:d.st, stopId:stop.stop, seq:stop.seq, dest:d.dest, destEn:d.destEn};
+      var lastSeq = (d.stops || []).reduce(function(m, s){ return Math.max(m, Number(s.seq) || 0); }, 0);
+      var f = {co:d.co, route:d.route, bound:d.bound, st:d.st, stopId:stop.stop, seq:stop.seq,
+               lastSeq:lastSeq, dest:d.dest, destEn:d.destEn};
       addJob(busEtaKey(f), function(){ return fetchBusEta(f); });
     }
   } else if (state.tab === "mtr" && state.mtrDetail){
@@ -1899,11 +1940,12 @@ function renderBusDetail(){
     esc(t(d.errorKey) + (d.errorKey === "noStopsThisDir" ? "" : liveFetchHint())) + "</div>" +
     '<div class="btn-row"><button class="btn" data-reload-stops="1">' + esc(t("retry")) + "</button></div></div>";
   html += routeMapHTML(d);
+  var lastSeq = (d.stops || []).reduce(function(m, s){ return Math.max(m, Number(s.seq) || 0); }, 0);
   html += '<div class="card stop-list">' + (d.stops || []).map(function(s){
     var open = state.expandedStop === Number(s.seq);
     var name = stopNames[d.co + ":" + s.stop];
     var fav = {type:"bus", co:d.co, route:d.route, bound:d.bound, st:d.st,
-               stopId:s.stop, seq:s.seq, stopName:name ? name.tc : "",
+               stopId:s.stop, seq:s.seq, lastSeq:lastSeq, stopName:name ? name.tc : "",
                stopNameEn:name ? name.en : "", dest:d.dest, destEn:d.destEn};
     var panel = "";
     if (open){
@@ -1955,9 +1997,9 @@ function openMtrStation(line, sta){
   pushRecent({kind:"mtr", line:line, sta:sta, label:stationLabel(sta) + " · " + lineName(MTR_LINE[line])});
   render();
 }
-function mtrDirCardHTML(allTrains, isdelay){
+function mtrDirCardHTML(allTrains, isdelay, line, sta, dir){
   var trains = futureTrains(allTrains);
-  var head = '<h2>' + esc(dirHeading(allTrains)) +
+  var head = '<h2>' + esc(mtrDirHeading(allTrains, line, sta, dir)) +
     (isdelay ? '<span class="delay-tag">' + esc(t("delay")) + "</span>" : "") + "</h2>";
   if (!trains.length) return '<section class="card dir-card">' + head + '<div class="no-service">' + esc(t("noTrains")) + "</div></section>";
   return '<section class="card dir-card">' + head + trains.map(function(tr){
@@ -1990,7 +2032,8 @@ function renderMtrDetail(){
       "<p>" + mtrReasonHTML(cur.error) + "</p>" +
       '<div class="btn-row"><button class="btn" data-retry-mtr="1">' + esc(t("retry")) + "</button></div></div>";
   return html + mtrStatusHTML(cur) +
-    mtrDirCardHTML(cur.data.up, cur.data.isdelay) + mtrDirCardHTML(cur.data.down, cur.data.isdelay);
+    mtrDirCardHTML(cur.data.up, cur.data.isdelay, m.line, m.sta, "up") +
+    mtrDirCardHTML(cur.data.down, cur.data.isdelay, m.line, m.sta, "down");
 }
 
 /* ============ 統一搜尋 ============ */
@@ -2205,8 +2248,9 @@ function bindViewEvents(){
       var stop = (d.stops || []).filter(function(s){ return Number(s.seq) === seq; })[0];
       if (!stop) return;
       var name = stopNames[d.co + ":" + stop.stop];
+      var lastSeq = (d.stops || []).reduce(function(m, s){ return Math.max(m, Number(s.seq) || 0); }, 0);
       toggleFav({type:"bus", co:d.co, route:d.route, bound:d.bound, st:d.st,
-                 stopId:stop.stop, seq:seq, stopName:name ? name.tc : "車站",
+                 stopId:stop.stop, seq:seq, lastSeq:lastSeq, stopName:name ? name.tc : "車站",
                  stopNameEn:name ? name.en : "", dest:d.dest, destEn:d.destEn});
     };
   });
